@@ -293,6 +293,9 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
         files[str(rel).replace("\\", "/")] = data
     for rel in ("AGENTS.md", "CLAUDE.md", mp.HOOK_REL):
         add(rel, (root / rel).read_bytes())
+    codex_config = ".codex/config.toml"
+    if (root / codex_config).is_file():
+        add(codex_config, (root / codex_config).read_bytes())
     for src in sorted((root / ".claude/agents").glob("*.md")):
         add(src.relative_to(root), src.read_bytes())
     own_skills = set()
@@ -320,7 +323,7 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
                 catalog.append({"source": repo.name, "path": src.relative_to(repo).as_posix(), "status": "review-required"})
     if legacy or profile != "full":
         add(".agent-hub/external-catalog.json", (json.dumps(catalog, indent=2)+"\n").encode())
-    add(".agent-hub/README.md", b"# Agent Hub\nOwn agents and skills are installed. Approved external skills are active or searchable via .agent-hub/bin/catalog.py; MCP services need their own setup. Start Claude with: claude --agent orchestrator --model opus\n")
+    add(".agent-hub/README.md", b"# Agent Hub\nOwn agents and skills are installed. Approved external skills are active or searchable via .agent-hub/bin/catalog.py; MCP services need their own setup. Start Claude with: claude --agent orchestrator --model opus\n\nStart Codex from the project root with `codex`. Use `codex --sandbox workspace-write` for edits in a trusted project, `/skills` for discovery and `/status` for context and usage.\n")
     ltarget = lp(target)
     manifest_path = ltarget / ".agent-hub/manifest.json"
     def safe_path(rel):

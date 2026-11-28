@@ -18,6 +18,10 @@ class BootstrapTests(Isolated, unittest.TestCase):
             self.assertFalse(report["ready"])
             self.assertEqual([], report["pending_reconciliation"])
             self.assertTrue((target / ".agent-hub/bootstrap-report.json").exists())
+            self.assertEqual(
+                (hub.ROOT / ".codex/config.toml").read_bytes(),
+                (target / ".codex/config.toml").read_bytes(),
+            )
             (target / ".claude/agents/orchestrator.md").write_text("changed")
             self.assertTrue(verify_project(target))
 

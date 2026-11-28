@@ -1,0 +1,6 @@
+# Project defaults. Use --sandbox workspace-write for an editing session.
+sandbox_mode = "read-only"
+
+[agents]
+max_threads = 1
+max_depth = 1

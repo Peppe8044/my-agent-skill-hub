@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from scripts import hub, model_policy as mp
-from scripts.bootstrap import bootstrap, verify_project
+from scripts.bootstrap import bootstrap, update, verify_project
 from scripts.project_install import PolicyConflictError, install, norm_name, norm_url, parse_mcp_list
 from tests.support import Isolated
 
@@ -53,6 +53,20 @@ class InstallTests(Isolated, unittest.TestCase):
         self.go(profile="core")
         self.assertTrue((self.p / ".claude/hooks/model_guard.py").is_file())
         self.assertFalse((self.p / ".mcp.json").exists())
+        self.assertTrue((self.p / ".codex/config.toml").is_file())
+
+    def test_update_preserves_existing_codex_config(self):
+        self.go()
+        config = self.p / ".codex/config.toml"
+        custom = b'sandbox_mode = "read-only"\n# project-owned settings\n'
+        config.write_bytes(custom)
+        report = update(hub.ROOT, self.p, home=self._home.name)
+        self.assertIn(".codex/config.toml", report["installation"]["conflicts"])
+        self.assertEqual(custom, config.read_bytes())
+        self.assertEqual(
+            (hub.ROOT / ".codex/config.toml").read_bytes(),
+            (self.p / ".agent-hub/incoming/.codex/config.toml").read_bytes(),
+        )
 
     def test_preserves_existing_and_stages_incoming(self):
         (self.p / "CLAUDE.md").write_bytes(b"custom\r\nline")

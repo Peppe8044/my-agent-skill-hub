@@ -237,3 +237,10 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
 - **Verificación del orquestador (self):** `python -m unittest tests.test_memory tests.test_hub` → Ran 30 tests, OK; `python scripts/hub.py validate` → PASS; Claude Code lista ambas skills como disponibles.
 - **Consumo tras el ejecutor:** `budget status` → 191 812 ponderados tras SubagentStop, idéntico a usage_tracker. Ejecutor: 15 herramientas, 147 s, harness 81 461 sin ponderar. Orquestador: 160 935 ponderados (medición parcial).
 - **Revisión de seguridad:** bloqueada; la fase 5.1 superó el presupuesto (191 812 frente a 50 000). PR #6 sin fusionar. Reporte: `docs/reports/PHASE_05_1_REPORT.md`.
+
+## Fase 6 · 2026-11-28 · Codex CLI
+
+- Se incluyó el TOML de proyecto en la instalación gestionada por manifiesto. Se reutilizaron las skills existentes y se documentó el contrato de traspaso con `codex exec`. Cambios localizados en `.codex/config.toml`, `AGENTS.md`, el instalador, el generador de reportes, sus pruebas y la guía de Codex.
+- Decisión: solo lectura como valor inicial, edición explícita en el workspace y límites nativos de agentes. Revisión de seguridad: sin nuevos comandos MCP, credenciales, cambios de confianza global ni hooks de Codex. Un TOML personalizado permanece en destino y la propuesta se revisa en `.agent-hub/incoming/`.
+- Evidencia: 36 pruebas focalizadas, validador del hub, compilación de los archivos Python tocados, descubrimiento de 45 skills mediante el servidor local y un turno autenticado de solo lectura. Los 13 fallos de aserción de la suite de presupuesto heredada se reprodujeron sobre `dd252ab`.
+- Entrega apilada sobre el PR #6. El mantenedor conserva el control de la revisión y de cualquier conexión MCP. Evidencia y detalles de uso en [reporte de fase](reports/PHASE_06_CODEX_REPORT.md).

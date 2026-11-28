@@ -1,5 +1,9 @@
 # Changelog del hub
 
+## Unreleased — fase 6 (2026-11-28)
+
+- Codex CLI carga una configuración de proyecto distribuida por `install`, `new`, `bootstrap` y `update`. El instalador conserva la configuración local y propone reconciliación cuando hay conflicto. La guía cubre skills, límites y traspasos entre runtimes. Los reportes de fase aceptan un sufijo descriptivo.
+
 ## Unreleased — fase 5 (2026-11-28)
 - Agent Memory por proyecto: `scripts/memory.py` y `hub.py memory start|stop|status|recover|configure --target <dir>`. Servicio local en 127.0.0.1, datos en `.agent-hub/memory/` (git-ignorado), sin APIs de pago, sin hooks de captura. `bootstrap`/`update` escriben config, entrada MCP `agentmemory` en `.mcp.json` y `.gitignore` de forma idempotente (no arrancan el servicio); `probe_memory` usa el puerto del proyecto. ADR-0006.
 

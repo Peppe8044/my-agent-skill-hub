@@ -1,5 +1,12 @@
 # QUALITY_REPORT — my-agent-skill-hub
 
+## Fase 6 — Codex CLI (Windows)
+
+- 36 pruebas focalizadas correctas. Cubren instalación idempotente, perfil core, bootstrap, preservación del TOML local en update y generación de reportes con sufijo.
+- `hub.py validate` y compilación de los módulos y pruebas modificados correctos. La CLI verificó la capa de proyecto activa, 45 skills y un turno autenticado.
+- La suite ampliada presentó 13 fallos de aserción del presupuesto de Claude. La misma suite de herencia reprodujo los 13 fallos sobre `dd252ab`.
+- El TOML aporta un valor inicial de solo lectura. La CLI sigue aplicando sus decisiones de confianza. Los MCP, el traspaso desde Claude y los comandos interactivos quedan fuera de la prueba funcional.
+
 ## Fase 4 — ECC selectivo, hooks, presupuesto de tokens e informes (rama `feat/ecc-hooks-integration`)
 
 - **Pruebas:**

@@ -1,0 +1,60 @@
+{
+  "phase": 6,
+  "title": "Integración nativa de Codex CLI",
+  "objective": "Usar Codex CLI con ChatGPT en el hub y heredar su configuración en proyectos instalados.",
+  "executive_summary": [
+    "TOML nativo con sandbox de solo lectura, un hilo de agentes y profundidad máxima de uno.",
+    "install, new, bootstrap y update usan el manifiesto y las reglas existentes de reconciliación.",
+    "El servidor local de Codex detectó 45 skills habilitadas en .agents/skills. La prueba funcional usó context-budget y leyó AGENTS.md."
+  ],
+  "initial_state": ["Base dd252ab en feat/agent-memory-integration. PR #6 abierto para revisión."],
+  "final_state": ["Configuración de Codex cargada y comprobada en el hub. Rama feat/codex-cli-integration basada en la cabeza del PR #6."],
+  "components": [
+    "TOML de proyecto, integración en el instalador y respaldo de configuración local mediante la reconciliación existente.",
+    "Guía de inicio, límites, skills y contrato futuro de Claude hacia Codex.",
+    "Generador de reportes con sufijo descriptivo y selección del último por fase."
+  ],
+  "files": {
+    "created": [".codex/config.toml", "docs/CODEX.md", "docs/PROJECT_BRIEF.md", "docs/TASK_PLAN.md", "docs/decisions/0007-codex-project-config.md", "docs/reports/data/PHASE_06_CODEX.json", "docs/reports/PHASE_06_CODEX_REPORT.md"],
+    "modified": ["AGENTS.md", "scripts/project_install.py", "scripts/phase_report.py", "tests/test_project_install.py", "tests/test_bootstrap.py", "tests/test_phase_report.py", "docs/ARCHITECTURE.md", "docs/WORK_LOG.md", "docs/CHANGELOG.md", "docs/QUALITY_REPORT.md", "docs/reports/LATEST_REPORT.md"]
+  },
+  "versions": ["Codex CLI 0.172.0 en Windows, autenticado mediante ChatGPT", "Python 3.13.15"],
+  "commands": [
+    {"cmd": "python -m unittest tests.test_project_install tests.test_bootstrap tests.test_phase_report", "result": "36 pruebas, OK"},
+    {"cmd": "python scripts/hub.py validate", "result": "PASS"},
+    {"cmd": "python -m compileall -q <archivos Python modificados>", "result": "Código de salida 0"},
+    {"cmd": "codex app-server --listen stdio://", "result": "config/read mostró capa de proyecto activa. skills/list detectó 45 skills habilitadas en .agents/skills."},
+    {"cmd": "codex exec --ephemeral --strict-config --sandbox read-only --json <prompt>", "result": "Código de salida 0 y turn.completed con uso medido"},
+    {"cmd": "codex mcp list --json", "result": "Sin servidores registrados en la CLI probada"},
+    {"cmd": "python -m unittest tests.test_inheritance", "result": "13 fallos de aserción en la ejecución ampliada, reproducidos en dd252ab"}
+  ],
+  "tests": [
+    {"name": "Instalación, bootstrap, actualización y reportes", "status": "passed", "evidence": "36 pruebas focalizadas en Windows"},
+    {"name": "Esquema nativo y descubrimiento de skills", "status": "passed", "evidence": "TOML activo, 45 skills, incluidas context-budget, strategic-compact y token-budget"},
+    {"name": "Turno autenticado en Codex", "status": "passed", "evidence": "Devolvió /status desde context-budget y la instrucción de AGENTS.md sobre lecturas acotadas"},
+    {"name": "Presupuesto heredado de Claude", "status": "failed", "evidence": "Mismos 13 fallos de aserción en dd252ab y en la rama de fase 6 bajo Windows"},
+    {"name": "Llamadas MCP y delegación desde Claude", "status": "pending", "evidence": "Fuera de la prueba funcional. El contrato de traspaso quedó documentado."}
+  ],
+  "evidence": [
+    "La CLI confirmó la carga de la configuración del proyecto y la disponibilidad de las tres skills de optimización. La parte manual de strategic-compact usa /compact. El libro y los hooks de Claude son específicos de su runtime.",
+    "Uso de la sesión principal: no medido. Prueba funcional: 51.685 tokens de entrada, 38.912 de ellos en caché, y 109 de salida. Escritura de caché y salida de razonamiento: 0. Fuente: turn.completed.usage. Modelo efectivo y límites semanales: no medidos."
+  ],
+  "risks": [
+    "Los límites nativos regulan hilos y profundidad. Las restricciones de gasto de Claude requieren su propio runtime.",
+    "Los endpoints MCP HTTP del registro son candidatos para Codex. Autenticación y llamadas de herramientas quedan por verificar antes de habilitarlos.",
+    "El TOML hereda la reconciliación del instalador. Revisar propuestas antes de incorporarlas y confiar en el proyecto solo tras revisar su contenido."
+  ],
+  "decisions": [
+    {"decision": "Configuración local del proyecto", "why": "Hace reproducible la instalación sin depender del perfil global."},
+    {"decision": "PR apilado sobre feat/agent-memory-integration", "why": "Aísla la revisión de los cambios de fase 6."}
+  ],
+  "tokens": [
+    {"agent": "Codex CLI, prueba funcional", "model": "no medido", "tokens": 51794, "source": "turn.completed.usage, entrada + salida, caché incluida en entrada"}
+  ],
+  "duration": "No medida.",
+  "problems": [{"problem": "Fallos heredados de aserción del presupuesto", "solution": "Reproducidos en una copia temporal de dd252ab. La revisión del presupuesto queda en su ámbito original."}],
+  "pending": ["Revisión del PR de fase 6 y verificación futura del traspaso desde Claude."],
+  "authorizations": ["La incorporación de servidores MCP y la delegación entre runtimes requieren una decisión futura."],
+  "github": {"prs": ["PR #6 abierto, pendiente de revisión de seguridad"], "links": ["https://github.com/Peppe8044/my-agent-skill-hub/pull/6"]},
+  "next_phase": "Revisar el PR de Codex de forma independiente. Mantener la revisión de seguridad del PR #6 en su rama."
+}
