@@ -22,6 +22,10 @@ Objetivo: Instalar, integrar y validar Agent Memory (external/agentmemory, commi
 - No se instalan hooks de captura ni se importan conversaciones. No hay skills compatibles que registrar. Los embeddings locales quedan desactivados: requieren descargar un modelo y no hay un beneficio medido.
 - Pruebas 1 a 7 superadas, incluida la recuperación desde Claude Code mediante MCP (Haiku).
 - Desviación de presupuesto: el ejecutor consumió 827.116 tokens ponderados según su transcripción, frente a los 50.000 de la fase, y el libro de presupuesto registró 0. El orquestador superó también el objetivo de 15.000. La revisión de seguridad queda pendiente (EXCEPTIONS).
+- Cierre (sesión 2, 2026-11-28): PR #5 fusionado (CI validation OK; merge dc0b5a6) y PR #6 rebasado a main (CLEAN, sin fusionar).
+- external/agentmemory: los 17 archivos marcados M tienen el mismo blob que HEAD (hash idéntico, diff vacío); es solo el chequeo de fin de línea de autocrlf. No había nada que restaurar y no se descartó nada.
+- Causa del libro de presupuesto en 0: model_guard actualiza state.json solo en PreToolUse de la siguiente delegación y cuenta la primera línea por message.id; usage_tracker cuenta la última. Al intentar delegar la corrección, model_guard volvió a medir la sesión anterior y bloqueó (827.116 + 10.000 > 50.000).
+- La ampliación local de 50.000 autorizada por el owner no pudo aplicarse: no existe un mecanismo local y el owner prohibió cambiar MODEL_POLICY.json. No se delegó nada ni se reinició la fase.
 
 ## 3. Estado inicial y estado final
 
@@ -73,6 +77,10 @@ Modificados:
 - `python -m unittest tests.test_memory`: Ran 13 tests, OK
 - `python -m unittest discover -s tests`: Ran 167 tests, OK
 - `python scripts/hub.py validate`: PASS
+- `git -C external/agentmemory diff --numstat; git hash-object vs git ls-files -s`: 0 líneas; blob idéntico a HEAD (4c6ad97…)
+- `gh pr merge 5 --merge`: MERGED dc0b5a6 (CI validation SUCCESS)
+- `gh pr edit 6 --base main`: base main, MERGEABLE CLEAN
+- `Agent backend-engineer sonnet (P5-T2, parche del libro)`: denegado por model_guard: 827116 used + 10000 reserved > 50000
 
 ## 8. Resultados reales de pruebas
 
@@ -96,9 +104,10 @@ Modificados:
 
 - El libro de presupuesto no registró el consumo del ejecutor (0 frente a 827.116 ponderados según la transcripción), así que el presupuesto de fase no protegió esta ejecución.
 - Revisión de seguridad pendiente (excepción abierta).
-- npm run build modificó archivos rastreados en external/agentmemory/plugin/scripts. Al ejecutor se le denegó el checkout y queda pendiente que el owner restaure el submódulo.
 - La entrada MCP contiene rutas absolutas de la máquina; un proyecto movido requiere ejecutar update.
 - El primer arranque de cada proyecto descarga el motor iii (unos 6 MB) en su HOME local.
+- El presupuesto de ejecutores de la fase 5 está agotado (827.116 frente a 50.000); toda corrección pendiente requiere decisión del owner.
+- stop identifica procesos por el puerto en escucha; eso no demuestra su identidad (pendiente P5-T4).
 
 ## 11. Decisiones técnicas y justificación
 
@@ -115,7 +124,8 @@ Modificados:
 | orchestrator (Opus, sesión principal; incluye la corrección previa del lanzador, PR #5) | claude-opus-5-5 | 262101 | 0 | 0.0 | usage_tracker (transcripción): input 46, output 14.667, cache creation 90.870, cache read 1.565.178 x0,1; medición parcial, anterior a los últimos pasos |
 | P5-T1 backend-engineer | claude-sonnet-5-5 (observado en la transcripción) | 827116 | 63 | 1932.0 | usage_tracker (transcripción): input 126, output 42.277, cache creation 200.350, cache read 5.843.634 x0,1; el harness informó 126.243 sin ponderar |
 | Prueba MCP con claude -p (2 ejecuciones) | claude-haiku-5-5 | 51185 | 0 | 0.0 | usage de --output-format json, ponderado (cache read x0,1) |
-| **Total** |  | 1140402 | 63 | 1932.0 |  |
+| orchestrator (Opus, sesión 2 de cierre) | claude-opus-5-5 | 390410 | 0 | 0.0 | transcripción b358d217 (última línea por message.id): input 62, output 22.589, cache creation 110.203, cache read 2.575.563 x0,1; medición parcial. Ejecutores en esta sesión: 0 |
+| **Total** |  | 1530812 | 63 | 1932.0 |  |
 
 ## 13. Costos medidos
 
@@ -133,14 +143,15 @@ Ejecutor: 1.932 s. Fase completa: unos 45 minutos (de 13:51 a 14:35 aprox.).
 
 ## 16. Componentes pendientes
 
-- Revisión de seguridad (security-reviewer, sonnet) antes de fusionar, con presupuesto autorizado.
-- Restaurar external/agentmemory: git -C external/agentmemory checkout -- .
-- Corregir la medición del libro de presupuesto para subagentes.
-- Fusionar primero el PR #5 (esta rama parte de él).
+- P5-T2: parche de model_guard (usage_tracker como fuente única, --budget refresh en SubagentStop, status sin ceros). Hooks protegidos: lo aplica el owner.
+- P5-T3: strategic-compact y context-budget no están en .claude/skills del hub; solo se instalan en proyectos destino (tier active). No hay catalog.py en el hub.
+- P5-T4: stop debe verificar la identidad del proceso (escuchar en el puerto no basta) + revisión de seguridad de Agent Memory (aislamiento, autenticación, procesos, puertos, descarga de iii, secretos).
+- No fusionar el PR #6 hasta cerrar P5-T4 y aplicar P5-T2.
 
 ## 17. Decisiones que requieren autorización
 
 - El owner autorizó la fase 5 con un presupuesto de ejecutores de 50.000 tokens ponderados; ese presupuesto se superó (ver los riesgos).
+- El owner autorizó 50.000 ponderados adicionales locales y temporales sin tocar MODEL_POLICY.json; no hubo forma de aplicarlos (model_guard solo lee la política) y no se consumieron.
 
 ## 18. Commits, Pull Requests y enlaces
 
@@ -148,11 +159,13 @@ Ejecutor: 1.932 s. Fase completa: unos 45 minutos (de 13:51 a 14:35 aprox.).
 - feat(memory): integración de Agent Memory local y aislada por proyecto
 
 **Pull Requests:**
-- feat/agent-memory-integration (sin fusionar; depende del PR #5)
+- #5 fix/launch-hub-root: fusionado (dc0b5a6)
+- #6 feat/agent-memory-integration: base main, CLEAN, sin fusionar (bloqueado por P5-T2 y P5-T4)
 
 **Enlaces:**
 - https://github.com/Peppe8044/my-agent-skill-hub/pull/5
+- https://github.com/Peppe8044/my-agent-skill-hub/pull/6
 
 ## 19. Recomendación para la siguiente fase
 
-Resolver los pendientes (revisión de seguridad, submódulo y medición del presupuesto) antes de fusionar, y después iniciar la siguiente fase con: python scripts/hub.py launch --target . --phase <id>.
+Decisión del owner: (a) aplicar a mano un mecanismo local de ampliación o el parche P5-T2, o (b) abrir una fase de cierre con presupuesto propio para P5-T2, P5-T3 y P5-T4. No fusionar el PR #6 antes.

@@ -222,3 +222,11 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
   - `python -m unittest tests.test_memory` → Ran 13 tests, OK. `python -m unittest discover -s tests` → Ran 167 tests, OK. `python scripts/hub.py validate` → PASS.
   - Consumo del ejecutor: 827 116 tokens ponderados (transcripción; harness: 126 243), 63 herramientas, 1 932 s. El libro de presupuesto registró 0, así que la medición falló y el presupuesto de 50 000 se superó sin bloqueo.
   - Sin revisión de seguridad por presupuesto agotado (ver EXCEPTIONS).
+- 2026-11-28 — Cierre de fase 5, sesión 2 (orchestrator, claude-opus-5-5):
+  - PR #5 fusionado (`gh pr merge 5 --merge` → dc0b5a6; CI validation SUCCESS). PR #6 rebasado a main (`gh pr edit 6 --base main` → CLEAN). PR #6 sin fusionar.
+  - external/agentmemory: `git diff --numstat` → 0 líneas y blob idéntico a HEAD; los 17 `M` son solo el chequeo de autocrlf. No se restauró ni descartó nada.
+  - Agent Memory sigue bajo demanda: el único contacto es la entrada MCP y el sondeo de salud de bootstrap; ningún hook consulta memoria.
+  - Diagnóstico del libro de presupuesto: se actualiza solo en el PreToolUse de la siguiente delegación y cuenta la primera línea por message.id (usage_tracker cuenta la última).
+  - Diagnóstico de strategic-compact/context-budget: tier active, pero solo se instalan en proyectos destino; el hub no los tiene en .claude/skills.
+  - Delegación P5-T2 (backend-engineer, sonnet) denegada por el guard de modelos: 827116 + 10000 > 50000. Ampliación de 50 000 no aplicable sin cambiar la política. Ejecutores en la sesión: 0. Opus: 390 410 ponderados (parcial).
+  - `python scripts/phase_report.py check --usage-dir ""` → check: correcto.

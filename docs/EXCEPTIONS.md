@@ -20,3 +20,4 @@ Nunca usar este documento para autorizar publicación de secretos, acceso produc
   - 13 pruebas unitarias y pruebas en vivo.
 - **Vencimiento:** antes de fusionar el PR de la fase 5, con autorización del owner para el presupuesto de la revisión.
 - **Estado:** abierta.
+- **Actualización 2026-11-28 (sesión 2):** sigue abierta. La delegación quedó bloqueada por presupuesto agotado (827 116 frente a 50 000); la ampliación local de 50 000 autorizada no tiene mecanismo de aplicación. El PR #6 no se fusiona.
