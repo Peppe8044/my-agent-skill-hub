@@ -55,6 +55,10 @@
   "problems": [{"problem": "Fallos heredados de aserción del presupuesto", "solution": "Reproducidos en una copia temporal de dd252ab. La revisión del presupuesto queda en su ámbito original."}],
   "pending": ["Revisión del PR de fase 6 y verificación futura del traspaso desde Claude."],
   "authorizations": ["La incorporación de servidores MCP y la delegación entre runtimes requieren una decisión futura."],
-  "github": {"prs": ["PR #6 abierto, pendiente de revisión de seguridad"], "links": ["https://github.com/Peppe8044/my-agent-skill-hub/pull/6"]},
+  "github": {
+    "commits": ["7e4c516 feat(hub): integrate Codex CLI project configuration"],
+    "prs": ["PR #7 abierto para revisión de fase 6 sobre feat/agent-memory-integration", "PR #6 abierto, pendiente de revisión de seguridad"],
+    "links": ["https://github.com/Peppe8044/my-agent-skill-hub/pull/7", "https://github.com/Peppe8044/my-agent-skill-hub/pull/6"]
+  },
   "next_phase": "Revisar el PR de Codex de forma independiente. Mantener la revisión de seguridad del PR #6 en su rama."
 }

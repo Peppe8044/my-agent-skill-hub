@@ -123,12 +123,14 @@ No medida.
 ## 18. Commits, Pull Requests y enlaces
 
 **Commits:**
-No registrado en la evidencia disponible.
+- 7e4c516 feat(hub): integrate Codex CLI project configuration
 
 **Pull Requests:**
+- PR #7 abierto para revisión de fase 6 sobre feat/agent-memory-integration
 - PR #6 abierto, pendiente de revisión de seguridad
 
 **Enlaces:**
+- https://github.com/Peppe8044/my-agent-skill-hub/pull/7
 - https://github.com/Peppe8044/my-agent-skill-hub/pull/6
 
 ## 19. Recomendación para la siguiente fase
