@@ -230,3 +230,10 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
   - Diagnóstico de strategic-compact/context-budget: tier active, pero solo se instalan en proyectos destino; el hub no los tiene en .claude/skills.
   - Delegación P5-T2 (backend-engineer, sonnet) denegada por el guard de modelos: 827116 + 10000 > 50000. Ampliación de 50 000 no aplicable sin cambiar la política. Ejecutores en la sesión: 0. Opus: 390 410 ponderados (parcial).
   - `python scripts/phase_report.py check --usage-dir ""` → check: correcto.
+
+### 2026-11-28 — HUB-015 — Fase 5.1: cierre de la fase 5
+- **Parche del owner** (`docs/patches/phase-5.1-budget-ledger.patch`): `git apply --check -R` → sin errores (aplicado tal cual). El commit lo hace el owner: command_guard deniega preparar commits con archivos de hooks desde la sesión.
+- **P5.1-T3 + T4** (backend-engineer, sonnet; una sola delegación): skills ECC `strategic-compact` y `context-budget` sincronizadas en `.claude/skills` y `.agents/skills` del hub (allowlist `HUB_ACTIVE_EXTERNAL`; validate compara sha256 con el registro); `memory.stop` verifica la identidad (línea de comandos y hora de creación) y no mata nada sin verificar (`unverified`).
+- **Verificación del orquestador (self):** `python -m unittest tests.test_memory tests.test_hub` → Ran 30 tests, OK; `python scripts/hub.py validate` → PASS; Claude Code lista ambas skills como disponibles.
+- **Consumo tras el ejecutor:** `budget status` → 191 812 ponderados tras SubagentStop, idéntico a usage_tracker. Ejecutor: 15 herramientas, 147 s, harness 81 461 sin ponderar. Orquestador: 160 935 ponderados (medición parcial).
+- **Revisión de seguridad:** bloqueada; la fase 5.1 superó el presupuesto (191 812 frente a 50 000). PR #6 sin fusionar. Reporte: `docs/reports/PHASE_05_1_REPORT.md`.

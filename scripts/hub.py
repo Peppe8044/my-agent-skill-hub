@@ -11,14 +11,14 @@ import sys
 
 try:
     from .project_install import install, rollback
-    from .integrations import status as integration_status, load_external_registry, plan_external
+    from .integrations import status as integration_status, load_external_registry, plan_external, _sha
     from .bootstrap import bootstrap, launch, update as update_project
     from . import model_policy as mp
     from . import doctor as doctor_mod
     from . import hooks_manager as hm
 except ImportError:
     from project_install import install, rollback
-    from integrations import status as integration_status, load_external_registry, plan_external
+    from integrations import status as integration_status, load_external_registry, plan_external, _sha
     from bootstrap import bootstrap, launch, update as update_project
     import model_policy as mp
     import doctor as doctor_mod
@@ -27,6 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_ROOT = ROOT / "skills"
+# Active-tier external skills enabled inside the hub itself (a subset of the registry's active tier).
+HUB_ACTIVE_EXTERNAL = ("strategic-compact", "context-budget")
 RUNTIMES = [ROOT / ".claude" / "skills", ROOT / ".agents" / "skills"]
 REQUIRED = (
     "AGENTS.md", "CLAUDE.md", "README.md", "MODEL_POLICY.json", ".claude/settings.json",
@@ -235,6 +237,26 @@ def check_hooks(root: Path, notes: list[str] | None = None) -> list[str]:
     return errors
 
 
+def check_hub_active_external(root: Path) -> list[str]:
+    """Active external skills must be installed in the hub with registry-matching hashes (no submodule needed)."""
+    try:
+        reg = load_external_registry(root)
+    except ValueError as exc:
+        return [f"Invalid external registry: {exc}"]
+    errors = []
+    for item in (reg or {}).get("skills") or []:
+        if item.get("tier") != "active" or item.get("name") not in HUB_ACTIVE_EXTERNAL:
+            continue
+        for fname, want in sorted((item.get("sha256") or {}).items()):
+            for runtime in (".claude/skills", ".agents/skills"):
+                path = root / runtime / item["name"] / fname
+                if not path.is_file():
+                    errors.append(f"Missing active external skill copy: {path} (run hub.py sync)")
+                elif _sha(path.read_bytes()) != want:
+                    errors.append(f"Active external skill copy differs from registry sha256: {path}")
+    return errors
+
+
 def validate(root: Path = ROOT, notes: list[str] | None = None) -> list[str]:
     errors = [f"Missing required file: {p}" for p in REQUIRED if not (root / p).is_file()]
     if errors:
@@ -284,6 +306,7 @@ def validate(root: Path = ROOT, notes: list[str] | None = None) -> list[str]:
     errors += mp.validate_policy(load_json(root / "MODEL_POLICY.json"))
     errors += mp.validate_settings(load_json(root / ".claude/settings.json"), root)
     errors += mp.validate_agents(root / ".claude/agents")
+    errors += check_hub_active_external(root)
     errors += check_external_pins(root, notes)
     errors += check_external_registry(root, notes)
     errors += check_hooks(root, notes)
@@ -298,6 +321,17 @@ def sync(root: Path = ROOT) -> int:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
             count += 1
+    names = {p.parent.name for p in (root / "skills").glob("*/SKILL.md")}
+    plan = plan_external(root, reserved_names=names)
+    if plan["status"] == "ok":
+        active = {e["name"] for e in plan["index"] if e["tier"] == "active"} & set(HUB_ACTIVE_EXTERNAL)
+        for rel, data in sorted(plan["files"].items()):
+            parts = rel.split("/")
+            if len(parts) > 3 and "/".join(parts[:2]) in (".claude/skills", ".agents/skills") and parts[2] in active:
+                target = root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                count += 1
     return count
 
 

@@ -1,0 +1,104 @@
+{
+  "phase": "5.1",
+  "title": "Cierre de fase 5: libro de presupuesto, skills de optimización e identidad de procesos",
+  "objective": "Registrar el parche del libro de presupuesto aplicado por el owner, habilitar strategic-compact y context-budget en el propio hub, verificar la identidad de procesos en Agent Memory y comprobar que el consumo se actualiza al terminar cada ejecutor.",
+  "executive_summary": [
+    "Parche phase-5.1-budget-ledger.patch verificado: git apply --check -R coincide con el árbol de trabajo. El commit queda pendiente del owner porque command_guard impide que la sesión prepare commits con archivos de hooks.",
+    "strategic-compact y context-budget (ECC, tier active, sha256 del registro) se instalan en .claude/skills y .agents/skills del hub con hub.py sync. validate comprueba sus copias contra el registro sin requerir el submódulo.",
+    "Disponibilidad efectiva: Claude Code listó ambas skills como disponibles en esta sesión tras la sincronización.",
+    "Agent Memory: stop solo mata un PID si está en memory.pid, escucha en un puerto del proyecto, su línea de comandos referencia el runtime del proyecto y su hora de creación coincide. Si la identidad no puede leerse, no lo mata y lo devuelve en unverified.",
+    "Consumo tras el ejecutor: el libro registró 191.812 ponderados al finalizar, sin otra delegación de por medio, y coincide exactamente con usage_tracker. La corrección funciona.",
+    "La fase 5.1 superó su presupuesto (191.812 frente a 50.000) con una sola delegación. La revisión de seguridad queda bloqueada y el PR #6 no se fusiona."
+  ],
+  "initial_state": [
+    "Parche del libro aplicado por el owner sin commit.",
+    "Skills de optimización solo en proyectos destino.",
+    "stop identificaba procesos solo por el puerto en escucha."
+  ],
+  "final_state": [
+    "2 skills ECC activas en el hub, verificadas por validate.",
+    "Verificación de identidad fail-closed en memory.stop.",
+    "Libro de presupuesto actualizado en SubagentStop y con paridad respecto a usage_tracker."
+  ],
+  "components": [
+    "scripts/hub.py: HUB_ACTIVE_EXTERNAL, sync de skills externas activas y check_hub_active_external en validate.",
+    "scripts/memory.py: process_identity, registro de la hora de creación en start y verificación en stop."
+  ],
+  "files": {
+    "created": [
+      ".claude/skills/strategic-compact/SKILL.md",
+      ".claude/skills/context-budget/SKILL.md",
+      ".agents/skills/strategic-compact/SKILL.md",
+      ".agents/skills/context-budget/SKILL.md",
+      "docs/reports/data/PHASE_05_1.json",
+      "docs/reports/PHASE_05_1_REPORT.md"
+    ],
+    "modified": [
+      "scripts/hub.py",
+      "scripts/memory.py",
+      "tests/test_hub.py",
+      "tests/test_memory.py",
+      "docs/WORK_LOG.md",
+      "docs/EXCEPTIONS.md",
+      "docs/reports/LATEST_REPORT.md",
+      "Owner, pendientes de commit: model_guard.py, usage_tracker.py, tests/test_model_guard.py, registry/HOOK_REGISTRY.json, docs/HOOK_SECURITY_REPORT.md"
+    ]
+  },
+  "versions": [
+    "ECC en el commit fijado 4adeee67",
+    "Python 3",
+    "Claude Code (claude-opus-5-5 como orquestador, claude-sonnet-5-5 como ejecutor)"
+  ],
+  "commands": [
+    {"cmd": "git apply --check -R docs/patches/phase-5.1-budget-ledger.patch", "result": "sin errores: el parche está aplicado tal cual"},
+    {"cmd": "git add (archivos de hooks) && git commit", "result": "denegado por command_guard: el commit queda pendiente del owner"},
+    {"cmd": "python scripts/hub.py sync", "result": "90 copias (43x2 del hub + 4 externas); lo ejecutó el ejecutor"},
+    {"cmd": "python -m unittest tests.test_memory tests.test_hub", "result": "Ran 30 tests, OK (orquestador)"},
+    {"cmd": "python scripts/hub.py validate", "result": "PASS (orquestador)"},
+    {"cmd": "python scripts/hub.py budget status", "result": "fase 5.1: 191812 usados de 50000; restante -141812"}
+  ],
+  "tests": [
+    {"name": "Parche del owner presente", "status": "passed", "evidence": "git apply --check -R sin errores"},
+    {"name": "Skills ECC activas en el hub", "status": "passed", "evidence": "validate PASS; pruebas de sync, de copia alterada y de copia ausente"},
+    {"name": "Disponibilidad en Claude Code", "status": "passed", "evidence": "el harness listó context-budget y strategic-compact en esta sesión"},
+    {"name": "Identidad de procesos en stop", "status": "passed", "evidence": "pruebas unitarias: el PID verificado se mata; no se matan los de línea de comandos ajena, hora distinta, identidad ilegible o PID inválido"},
+    {"name": "Consumo actualizado tras el ejecutor", "status": "passed", "evidence": "state.json registró 191812 tras SubagentStop, igual que usage_tracker (30+13220+79917+986446x0,1)"},
+    {"name": "Revisión de seguridad", "status": "pending", "evidence": "bloqueada: presupuesto de fase agotado; no se delegó"}
+  ],
+  "evidence": [
+    "process_identity se ejecutó contra un PID real en Windows y devolvió la línea de comandos y la hora (ejecutor). No se ha probado en POSIX ni de extremo a extremo con un servicio vivo."
+  ],
+  "risks": [
+    "Si la línea de comandos de node o iii no contiene la ruta de external/agentmemory ni la de .agent-hub/memory, stop deja el proceso vivo (fail-closed). Es seguro, pero requiere una prueba en vivo.",
+    "Revisión de seguridad de Agent Memory pendiente (EXCEPTIONS).",
+    "El presupuesto de 50.000 ponderados por fase no cubre ni una delegación típica de Sonnet (unos 190.000 con cache read x0,1)."
+  ],
+  "decisions": [
+    {"decision": "Solo strategic-compact y context-budget activos en el hub (allowlist HUB_ACTIVE_EXTERNAL)", "why": "El registro tiene 15 skills activas para proyectos destino; el hub solo necesita las de optimización."},
+    {"decision": "T3 y T4 en una sola delegación", "why": "Archivos disjuntos; un único arranque de contexto ahorra tokens."}
+  ],
+  "tokens": [
+    {"agent": "orchestrator (Opus, sesión principal; medición parcial)", "model": "claude-opus-5-5", "tokens": 160935, "tool_uses": 0, "duration_s": 0, "source": "usage_tracker: input 26, output 7.682, cache creation 56.006, cache read 972.213 x0,1"},
+    {"agent": "P5.1-T3+T4 backend-engineer", "model": "claude-sonnet-5-5 (observado en la transcripción)", "tokens": 191812, "tool_uses": 15, "duration_s": 147, "source": "usage_tracker y libro de presupuesto (valores idénticos); harness: subagent_tokens 81.461"}
+  ],
+  "costs": [],
+  "duration": "Ejecutor: 147 s. Sesión: unos 12 minutos (de 19:19 a 19:31 UTC aprox.).",
+  "problems": [
+    {"problem": "command_guard impide preparar commits con archivos de hooks desde la sesión", "solution": "El commit del parche queda como acción del owner; no se esquivó el guard."}
+  ],
+  "pending": [
+    "Owner: commit del parche (hooks, tests/test_model_guard.py, HOOK_REGISTRY, HOOK_SECURITY_REPORT).",
+    "Revisión de seguridad de Agent Memory (security-reviewer, sonnet): bloqueada por presupuesto.",
+    "Prueba en vivo de memory stop con un servicio real.",
+    "No fusionar el PR #6 hasta completar la revisión de seguridad."
+  ],
+  "authorizations": [
+    "La revisión de seguridad requiere presupuesto de una nueva fase o una decisión del owner. No se amplió el presupuesto."
+  ],
+  "github": {
+    "commits": ["feat(hub): ECC optimization skills in the hub and process identity check in Agent Memory (phase 5.1)"],
+    "prs": ["#6 feat/agent-memory-integration: actualizado, sin fusionar (revisión de seguridad pendiente)"],
+    "links": ["https://github.com/Peppe8044/my-agent-skill-hub/pull/6"]
+  },
+  "next_phase": "Owner: (1) commit del parche de hooks; (2) abrir una fase con presupuesto para la revisión de seguridad de Agent Memory y la prueba en vivo de stop; (3) fusionar el PR #6 solo con la revisión aprobada."
+}

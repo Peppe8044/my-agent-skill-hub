@@ -21,3 +21,4 @@ Nunca usar este documento para autorizar publicación de secretos, acceso produc
 - **Vencimiento:** antes de fusionar el PR de la fase 5, con autorización del owner para el presupuesto de la revisión.
 - **Estado:** abierta.
 - **Actualización 2026-11-28 (sesión 2):** sigue abierta. La delegación quedó bloqueada por presupuesto agotado (827 116 frente a 50 000); la ampliación local de 50 000 autorizada no tiene mecanismo de aplicación. El PR #6 no se fusiona.
+- **Actualización 2026-11-28 (fase 5.1):** sigue abierta. Se corrigió la identidad de procesos (P5-T4 código), pero la revisión de seguridad no se delegó: una sola ejecución de Sonnet consumió 191 812 ponderados frente a los 50 000 de la fase. PR #6 sin fusionar.

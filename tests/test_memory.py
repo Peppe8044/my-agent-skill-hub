@@ -106,13 +106,15 @@ class MemoryServiceTests(unittest.TestCase):
                 mock.patch.object(m, "checkout", return_value=ROOT / "scripts"), \
                 mock.patch.object(Path, "is_file", return_value=True):
             with mock.patch.object(m, "_pid_alive", return_value=False):
-                res = m.start(ROOT, self.p, popen=popen, wait=1, sleep=lambda s: None)
+                res = m.start(ROOT, self.p, popen=popen, wait=1, sleep=lambda s: None,
+                              identity=lambda pid: ("cmd", "T%d" % pid))
         cmd = popen.call_args[0][0]
         port = m.read_config(self.p)["port"]
         self.assertIn(str(port), cmd)
         self.assertIn("--data-dir", cmd)
         self.assertEqual(popen.call_args[1]["env"]["AGENTMEMORY_DATA_DIR"], str(self.md / "data"))
         self.assertEqual(json.loads((self.md / "memory.pid").read_text())["pids"], [4242, 4243])
+        self.assertEqual(json.loads((self.md / "memory.pid").read_text())["created"], {"4242": "T4242", "4243": "T4243"})
         self.assertEqual(res["action"], "started")
 
     def test_start_requires_configuration_and_build(self):
@@ -131,7 +133,7 @@ class MemoryServiceTests(unittest.TestCase):
             state["n"] += 1
             return state["n"] <= 2
         res = m.stop(ROOT, self.p, alive=alive, kill=kill, sleep=lambda s: None, cli_stop=mock.Mock(),
-                     listeners=lambda port: [1, 2])
+                     listeners=lambda port: [1, 2], identity=self.good)
         self.assertEqual(kill.call_count, 2)
         self.assertEqual(res["state"], "stopped")
         self.assertFalse((self.md / "memory.pid").exists())
@@ -140,9 +142,49 @@ class MemoryServiceTests(unittest.TestCase):
         (self.md / "memory.pid").write_text(json.dumps({"pids": [4242]}))
         kill = mock.Mock()
         m.stop(ROOT, self.p, alive=lambda pid: True, kill=kill, sleep=lambda s: None, cli_stop=mock.Mock(),
-               listeners=lambda port: [])
+               listeners=lambda port: [], identity=self.good)
         kill.assert_not_called()
         self.assertFalse((self.md / "memory.pid").exists())
+
+    def good(self, pid):
+        return ("node %s --port 1" % (m.checkout(ROOT) / "dist" / "cli.mjs"), "T1")
+
+    def _stop(self, pidfile, identity):
+        (self.md / "memory.pid").write_text(json.dumps(pidfile))
+        kill = mock.Mock()
+        res = m.stop(ROOT, self.p, alive=lambda pid: True, kill=kill, sleep=lambda s: None,
+                     cli_stop=mock.Mock(), listeners=lambda port: [7], identity=identity)
+        return kill, res
+
+    def test_stop_kills_verified_identity_with_matching_creation_time(self):
+        kill, res = self._stop({"pids": [7], "created": {"7": "T1"}}, self.good)
+        kill.assert_called_once_with(7)
+        self.assertEqual((res["pids"], res["unverified"]), ([7], []))
+
+    def test_stop_accepts_project_memory_dir_in_command_line(self):
+        ident = lambda pid: ("node x --data-dir %s" % m.mem_dir(self.p).as_posix().upper(), "T1")
+        kill, _ = self._stop({"pids": [7]}, ident)
+        if m.os.name == "nt":
+            kill.assert_called_once_with(7)
+
+    def test_stop_never_kills_foreign_command_line(self):
+        kill, res = self._stop({"pids": [7], "created": {"7": "T1"}}, lambda pid: ("python other.py --port 1", "T1"))
+        kill.assert_not_called()
+        self.assertEqual((res["pids"], res["unverified"]), ([], [7]))
+
+    def test_stop_never_kills_mismatched_creation_time(self):
+        kill, res = self._stop({"pids": [7], "created": {"7": "T0"}}, self.good)
+        kill.assert_not_called()
+        self.assertEqual(res["unverified"], [7])
+
+    def test_stop_fails_closed_when_identity_unreadable(self):
+        kill, res = self._stop({"pids": [7]}, lambda pid: None)
+        kill.assert_not_called()
+        self.assertEqual(res["unverified"], [7])
+
+    def test_process_identity_rejects_invalid_pid(self):
+        self.assertIsNone(m.process_identity("1; rm", run=mock.Mock()))
+        self.assertIsNone(m.process_identity(-1, run=mock.Mock()))
 
     def test_recover_removes_stale_pid_and_lock_then_starts(self):
         (self.md / "memory.pid").write_text(json.dumps({"pid": 9}))

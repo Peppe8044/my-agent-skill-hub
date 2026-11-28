@@ -166,6 +166,65 @@ def _read_pids(target):
     return [x for x in pids if isinstance(x, int)]
 
 
+def _read_created(target):
+    """pid -> creation time recorded by start() (empty when unknown)."""
+    try:
+        d = json.loads((mem_dir(target) / "memory.pid").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    created = d.get("created")
+    return {str(k): str(v) for k, v in created.items()} if isinstance(created, dict) else {}
+
+
+def process_identity(pid, run=subprocess.run):
+    """(command_line, creation_time) of a live pid, or None when it cannot be read (callers fail closed)."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return None
+    try:
+        if os.name == "nt":
+            script = ("$p = Get-CimInstance Win32_Process -Filter 'ProcessId=%d'; if ($p) { [pscustomobject]@{"
+                      "c = [string]$p.CommandLine; t = $p.CreationDate.ToUniversalTime().ToString('o')} "
+                      "| ConvertTo-Json -Compress }" % pid)
+            r = run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True,
+                    text=True, timeout=30, stdin=subprocess.DEVNULL)
+            data = json.loads(r.stdout.strip())
+            cmd, created = data.get("c"), data.get("t")
+        else:
+            cmd = created = None
+            proc = Path("/proc") / str(pid)
+            if (proc / "cmdline").is_file():
+                cmd = (proc / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+                created = (proc / "stat").read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[1].split()[19]
+            else:
+                r = run(["ps", "-o", "lstart=,command=", "-p", str(pid)], capture_output=True, text=True,
+                        timeout=15, stdin=subprocess.DEVNULL)
+                line = r.stdout.strip("\n")
+                if line.strip():
+                    created, cmd = line[:24].strip(), line[24:].strip()
+        if not cmd or not created:
+            return None
+        return str(cmd), str(created)
+    except (OSError, ValueError, IndexError, AttributeError, subprocess.SubprocessError):
+        return None
+
+
+def _norm_path(text):
+    text = str(text).replace(os.sep, "/")
+    return text.lower() if os.name == "nt" else text
+
+
+def _identity_ok(root, target, pid, ident, created):
+    """True only for a command line that references this project's agentmemory runtime (and, when a creation
+    time was recorded at start, the same creation time)."""
+    if not ident:
+        return False
+    cmd = _norm_path(ident[0])
+    if not any(_norm_path(n) in cmd for n in (checkout(root), mem_dir(target))):
+        return False
+    want = created.get(str(pid))
+    return want is None or want == ident[1]
+
+
 def status(target, alive=_pid_alive, probe=health):
     cfg = read_config(target)
     if not cfg:
@@ -191,7 +250,7 @@ def service_env(target, cfg, environ=None):
     return env
 
 
-def start(root, target, popen=subprocess.Popen, wait=60, sleep=time.sleep):
+def start(root, target, popen=subprocess.Popen, wait=60, sleep=time.sleep, identity=process_identity):
     cfg = read_config(target)
     if not cfg:
         raise ValueError("memory not configured; run bootstrap/update or `memory configure`")
@@ -217,8 +276,14 @@ def start(root, target, popen=subprocess.Popen, wait=60, sleep=time.sleep):
     for _ in range(wait):
         if health(cfg["port"]):
             pids = sorted({proc.pid, *listener_pids(cfg["port"])})
+            created = {}
+            for pid in pids:
+                ident = identity(pid)
+                if ident:
+                    created[str(pid)] = ident[1]
             (md / "memory.pid").write_text(json.dumps({"pid": proc.pid, "pids": pids, "port": cfg["port"],
-                                                       "started": time.time()}), encoding="utf-8")
+                                                       "created": created, "started": time.time()}),
+                                           encoding="utf-8")
             return {**status(target), "action": "started"}
         sleep(1)
     return {**status(target), "action": "started-not-healthy-yet"}
@@ -250,14 +315,18 @@ def _cli_stop(root, target, run=subprocess.run):
 
 
 def stop(root, target, alive=_pid_alive, kill=_kill_tree, sleep=time.sleep, cli_stop=_cli_stop,
-         listeners=listener_pids):
+         listeners=listener_pids, identity=process_identity):
     pids = _read_pids(target)
+    created = _read_created(target)
     cli_stop(root, target)
     # A stale pid file (e.g. after a reboot) may name a reused pid: only kill pids that still
-    # listen on this project's ports.
+    # listen on this project's ports. Listening alone does not prove identity (another program may hold the
+    # port), so the command line and creation time must also match this project's runtime; fail closed.
     cfg = read_config(target)
     owned = set(listeners(cfg["port"])) if cfg else set()
     pids = [p for p in pids if p in owned]
+    unverified = [p for p in pids if not _identity_ok(root, target, p, identity(p), created)]
+    pids = [p for p in pids if p not in unverified]
     for pid in pids:
         if alive(pid):
             kill(pid)
@@ -266,7 +335,7 @@ def stop(root, target, alive=_pid_alive, kill=_kill_tree, sleep=time.sleep, cli_
             break
         sleep(0.5)
     (mem_dir(target) / "memory.pid").unlink(missing_ok=True)
-    return {"state": "stopped", "pids": pids}
+    return {"state": "stopped", "pids": pids, "unverified": unverified}
 
 
 def recover(root, target, **kw):
