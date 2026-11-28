@@ -237,3 +237,7 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
 - **Verificación del orquestador (self):** `python -m unittest tests.test_memory tests.test_hub` → Ran 30 tests, OK; `python scripts/hub.py validate` → PASS; Claude Code lista ambas skills como disponibles.
 - **Consumo tras el ejecutor:** `budget status` → 191 812 ponderados tras SubagentStop, idéntico a usage_tracker. Ejecutor: 15 herramientas, 147 s, harness 81 461 sin ponderar. Orquestador: 160 935 ponderados (medición parcial).
 - **Revisión de seguridad:** bloqueada; la fase 5.1 superó el presupuesto (191 812 frente a 50 000). PR #6 sin fusionar. Reporte: `docs/reports/PHASE_05_1_REPORT.md`.
+
+## 2026-11-28 ? Fase 6.2
+
+Se corrigieron dos fixtures de presupuesto para usar registros de asistente y se limit? la parada de Agent Memory al flujo Compose aislado. La exportaci?n del PR #6 pas? 175 pruebas en Windows. El motor real arranc? y el proceso ajeno sobrevivi? al intento de stop. La parada viva y la CI de la rama quedan pendientes. El sandbox deneg? leer la identidad CIM. El consumo de la sesi?n principal no se midi?. No hubo ejecutores ni consumo de Claude. [Evidencia de seguridad](SECURITY_REVIEW.md)

@@ -11,7 +11,9 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import time
+import tomllib
 import urllib.request
 import zlib
 from pathlib import Path
@@ -20,10 +22,11 @@ HOST = "127.0.0.1"
 MEM_REL = ".agent-hub/memory"
 GITIGNORE_LINES = (".agent-hub/memory/",)
 SERVER_NAME = "agentmemory"
+INSTANCE = "1"
+INSTANCE_DIR = f"instance-{INSTANCE}"
 PORT_BASE, PORT_SLOTS, PORT_STEP = 3200, 100, 10   # REST N, viewer N+2, engine ws N+46023
-SECRET_ENV = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY",
-              "VOYAGE_API_KEY", "COHERE_API_KEY", "MINIMAX_API_KEY", "AGENTMEMORY_SECRET",
-              "AGENTMEMORY_LLM_PROVIDER", "EMBEDDING_PROVIDER")
+SYSTEM_ENV = {"PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP",
+              "LANG", "LC_ALL", "TERM"}
 
 
 def mem_dir(target):
@@ -58,7 +61,7 @@ def read_config(target):
     path = mem_dir(target) / "config.json"
     try:
         cfg = json.loads(path.read_text(encoding="utf-8"))
-        return cfg if isinstance(cfg, dict) and isinstance(cfg.get("port"), int) else None
+        return cfg if isinstance(cfg, dict) and type(cfg.get("port")) is int and 1024 <= cfg["port"] <= 19000 else None
     except (OSError, ValueError):
         return None
 
@@ -93,7 +96,7 @@ def _merge_gitignore(path):
     return bool(missing)
 
 
-def configure(root, target, port=None, taken=()):
+def configure(root, target, port=None, taken=(), *, claude=True):
     """Idempotent: config.json (port kept once chosen), .mcp.json entry, .gitignore lines. Never starts the service."""
     target = Path(target).resolve()
     md = mem_dir(target)
@@ -107,9 +110,42 @@ def configure(root, target, port=None, taken=()):
            "llm_provider": None, "embeddings": "off", "capture_hooks": False}
     if old != new:
         (md / "config.json").write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
-    mcp = _merge_mcp(target / ".mcp.json", mcp_entry(root, target, new["port"]))
+    mcp = claude and _merge_mcp(target / ".mcp.json", mcp_entry(root, target, new["port"]))
     gi = _merge_gitignore(target / ".gitignore")
     return {"port": new["port"], "mcp_changed": mcp, "gitignore_changed": gi, "config_changed": old != new}
+
+
+def configure_codex(root, target):
+    target = Path(target).resolve()
+    path = target / ".codex" / "config.toml"
+    if not path.resolve().is_relative_to(target):
+        raise ValueError("Codex config must be inside the project")
+    current = path.read_text(encoding="utf-8") if path.exists() else ""
+    entry = {"command": sys.executable,
+             "args": [str(Path(__file__).resolve()), str(Path(root).resolve()), str(target)]}
+    servers = tomllib.loads(current).get("mcp_servers", {})
+    if SERVER_NAME in servers and servers[SERVER_NAME] != entry:
+        raise ValueError("Existing Codex agentmemory configuration requires manual reconciliation")
+    result = configure(root, target, claude=False)
+    if SERVER_NAME not in servers:
+        block = (f"\n[mcp_servers.{SERVER_NAME}]\ncommand = {json.dumps(entry['command'])}\n"
+                 f"args = {json.dumps(entry['args'])}\n")
+        updated = current.rstrip("\r\n") + "\n" + block
+        tomllib.loads(updated)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(updated, encoding="utf-8")
+    return {**result, "codex_changed": SERVER_NAME not in servers}
+
+
+def run_mcp(root, target):
+    cfg = read_config(target)
+    if not cfg or not _compose_state(target, cfg["port"]) or not health(cfg["port"]):
+        raise SystemExit("Start the project Agent Memory service before opening Codex")
+    env = service_env(target, cfg)
+    env["AGENTMEMORY_FORCE_PROXY"] = "1"
+    env["AGENTMEMORY_DATA_DIR"] = str(mem_dir(target) / "data" / INSTANCE_DIR)
+    cmd = ["node", str(checkout(root) / "dist" / "cli.mjs"), "mcp"]
+    return subprocess.run(cmd, env=env, cwd=mem_dir(target)).returncode
 
 
 # ---- service management ----
@@ -162,67 +198,10 @@ def _read_pids(target):
         d = json.loads((mem_dir(target) / "memory.pid").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
+    if not isinstance(d, dict):
+        return []
     pids = d.get("pids") or [d.get("pid")]
-    return [x for x in pids if isinstance(x, int)]
-
-
-def _read_created(target):
-    """pid -> creation time recorded by start() (empty when unknown)."""
-    try:
-        d = json.loads((mem_dir(target) / "memory.pid").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    created = d.get("created")
-    return {str(k): str(v) for k, v in created.items()} if isinstance(created, dict) else {}
-
-
-def process_identity(pid, run=subprocess.run):
-    """(command_line, creation_time) of a live pid, or None when it cannot be read (callers fail closed)."""
-    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
-        return None
-    try:
-        if os.name == "nt":
-            script = ("$p = Get-CimInstance Win32_Process -Filter 'ProcessId=%d'; if ($p) { [pscustomobject]@{"
-                      "c = [string]$p.CommandLine; t = $p.CreationDate.ToUniversalTime().ToString('o')} "
-                      "| ConvertTo-Json -Compress }" % pid)
-            r = run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True,
-                    text=True, timeout=30, stdin=subprocess.DEVNULL)
-            data = json.loads(r.stdout.strip())
-            cmd, created = data.get("c"), data.get("t")
-        else:
-            cmd = created = None
-            proc = Path("/proc") / str(pid)
-            if (proc / "cmdline").is_file():
-                cmd = (proc / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace").strip()
-                created = (proc / "stat").read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[1].split()[19]
-            else:
-                r = run(["ps", "-o", "lstart=,command=", "-p", str(pid)], capture_output=True, text=True,
-                        timeout=15, stdin=subprocess.DEVNULL)
-                line = r.stdout.strip("\n")
-                if line.strip():
-                    created, cmd = line[:24].strip(), line[24:].strip()
-        if not cmd or not created:
-            return None
-        return str(cmd), str(created)
-    except (OSError, ValueError, IndexError, AttributeError, subprocess.SubprocessError):
-        return None
-
-
-def _norm_path(text):
-    text = str(text).replace(os.sep, "/")
-    return text.lower() if os.name == "nt" else text
-
-
-def _identity_ok(root, target, pid, ident, created):
-    """True only for a command line that references this project's agentmemory runtime (and, when a creation
-    time was recorded at start, the same creation time)."""
-    if not ident:
-        return False
-    cmd = _norm_path(ident[0])
-    if not any(_norm_path(n) in cmd for n in (checkout(root), mem_dir(target))):
-        return False
-    want = created.get(str(pid))
-    return want is None or want == ident[1]
+    return [x for x in pids if type(x) is int and x > 0] if isinstance(pids, list) else []
 
 
 def status(target, alive=_pid_alive, probe=health):
@@ -232,7 +211,9 @@ def status(target, alive=_pid_alive, probe=health):
     pids = _read_pids(target)
     pid = pids[0] if pids else None
     up = probe(cfg["port"])
-    if any(alive(x) for x in pids):
+    if _compose_state(target, cfg["port"]) and up:
+        state = "running"
+    elif any(alive(x) for x in pids):
         state = "running" if up else "starting-or-unhealthy"
     else:
         state = "running-untracked" if up else ("stale-pid" if pid is not None else "stopped")
@@ -240,30 +221,36 @@ def status(target, alive=_pid_alive, probe=health):
 
 
 def service_env(target, cfg, environ=None):
-    env = {k: v for k, v in (environ or os.environ).items() if k not in SECRET_ENV}
+    source = os.environ if environ is None else environ
+    env = {k: v for k, v in source.items() if k.upper() in SYSTEM_ENV}
     md = mem_dir(target)
-    home = str(md / cfg.get("home_dir", "home"))
-    env.update({"USERPROFILE": home, "HOME": home, "AGENTMEMORY_DATA_DIR": str(md / cfg.get("data_dir", "data")),
+    home = str(md / "home")
+    env.update({"USERPROFILE": home, "HOME": home, "AGENTMEMORY_DATA_DIR": str(md / "data"),
                 "AGENTMEMORY_ENV_FILE": str(md / "home" / ".env"), "AGENTMEMORY_TOOLS": "core",
                 "AGENTMEMORY_AUTO_COMPRESS": "false", "AGENTMEMORY_INJECT_CONTEXT": "false",
+                "III_TELEMETRY_ENABLED": "false",
                 "AGENTMEMORY_URL": f"http://{HOST}:{cfg['port']}"})
     return env
 
 
-def start(root, target, popen=subprocess.Popen, wait=60, sleep=time.sleep, identity=process_identity):
+def start(root, target, popen=subprocess.Popen, wait=60, sleep=time.sleep):
     cfg = read_config(target)
     if not cfg:
         raise ValueError("memory not configured; run bootstrap/update or `memory configure`")
+    if (mem_dir(target) / "home" / ".agentmemory" / "engine-state.json").exists():
+        raise RuntimeError("Legacy Agent Memory runtime state requires manual reconciliation")
     st = status(target)
     if st["state"] in ("running", "running-untracked"):
         return {**st, "action": "already-running"}
+    if not _port_free(cfg["port"]):
+        raise RuntimeError("Agent Memory port is occupied")
     cli = checkout(root) / "dist" / "cli.mjs"
     node = shutil.which("node")
     if not cli.is_file() or not node:
         raise RuntimeError(f"missing {'node' if not node else cli}; build with: "
                            "cd external/agentmemory && npm install --ignore-scripts && npm run build")
     md = mem_dir(target)
-    cmd = [node, str(cli), "--port", str(cfg["port"]), "--data-dir", str(md / cfg["data_dir"]), "--tools", "core"]
+    cmd = [node, str(cli), "--instance", INSTANCE, "--port", str(cfg["port"]), "--data-dir", str(md / "data"), "--tools", "core"]
     kw = {"cwd": str(md), "env": service_env(target, cfg), "stdin": subprocess.DEVNULL}
     if os.name == "nt":
         kw["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
@@ -274,76 +261,66 @@ def start(root, target, popen=subprocess.Popen, wait=60, sleep=time.sleep, ident
     (md / "memory.pid").write_text(json.dumps({"pid": proc.pid, "port": cfg["port"], "started": time.time()}),
                                    encoding="utf-8")
     for _ in range(wait):
-        if health(cfg["port"]):
+        if _compose_state(target, cfg["port"]) and health(cfg["port"]):
             pids = sorted({proc.pid, *listener_pids(cfg["port"])})
-            created = {}
-            for pid in pids:
-                ident = identity(pid)
-                if ident:
-                    created[str(pid)] = ident[1]
-            (md / "memory.pid").write_text(json.dumps({"pid": proc.pid, "pids": pids, "port": cfg["port"],
-                                                       "created": created, "started": time.time()}),
+            (md / "memory.pid").write_text(json.dumps({"pid": proc.pid, "pids": pids, "port": cfg["port"]}),
                                            encoding="utf-8")
             return {**status(target), "action": "started"}
         sleep(1)
     return {**status(target), "action": "started-not-healthy-yet"}
 
 
-def _kill_tree(pid):
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
-    else:
-        import signal
-        try:
-            os.killpg(os.getpgid(pid), signal.SIGTERM)
-        except (ProcessLookupError, PermissionError):
-            pass
-
-
-def _cli_stop(root, target, run=subprocess.run):
-    """Official `agentmemory stop` (reaps the Worker Compose daemon, which is not a listener); best effort."""
-    cfg, node = read_config(target), shutil.which("node")
-    cli = checkout(root) / "dist" / "cli.mjs"
-    if not (cfg and node and cli.is_file()):
-        return False
+def _compose_state(target, port):
+    data = mem_dir(target) / "data" / INSTANCE_DIR
     try:
-        cmd = [node, str(cli), "stop", "--port", str(cfg["port"]), "--data-dir", str(mem_dir(target) / cfg["data_dir"])]
-        return run(cmd, env=service_env(target, cfg), cwd=str(mem_dir(target)), capture_output=True, timeout=90,
-                   stdin=subprocess.DEVNULL).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+        state = json.loads((data / "engine-state.json").read_text(encoding="utf-8"))
+        if (data.resolve() == data
+                and (data / "engine-state.json").resolve() == data / "engine-state.json"
+                and state["kind"] == "compose" and state["restPort"] == port
+                and state["namespace"] == f"agentmemory-{port}"
+                and type(state["composePid"]) is int and state["composePid"] > 0
+                and Path(state["file"]).resolve() == data / "compose" / "worker-compose.yaml"
+                and Path(state["stateDir"]).resolve() == data / "compose-state"
+                and state["engineUrl"] == f"ws://{HOST}:{port + 46023}"):
+            return True
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return False
 
 
-def stop(root, target, alive=_pid_alive, kill=_kill_tree, sleep=time.sleep, cli_stop=_cli_stop,
-         listeners=listener_pids, identity=process_identity):
-    pids = _read_pids(target)
-    created = _read_created(target)
-    cli_stop(root, target)
-    # A stale pid file (e.g. after a reboot) may name a reused pid: only kill pids that still
-    # listen on this project's ports. Listening alone does not prove identity (another program may hold the
-    # port), so the command line and creation time must also match this project's runtime; fail closed.
+def stop(root, target, run=subprocess.run):
     cfg = read_config(target)
-    owned = set(listeners(cfg["port"])) if cfg else set()
-    pids = [p for p in pids if p in owned]
-    unverified = [p for p in pids if not _identity_ok(root, target, p, identity(p), created)]
-    pids = [p for p in pids if p not in unverified]
-    for pid in pids:
-        if alive(pid):
-            kill(pid)
-    for _ in range(10):
-        if not any(alive(x) for x in pids):
-            break
-        sleep(0.5)
-    (mem_dir(target) / "memory.pid").unlink(missing_ok=True)
-    return {"state": "stopped", "pids": pids, "unverified": unverified}
+    if not cfg:
+        return status(target)
+    md = mem_dir(target)
+    port = cfg["port"]
+    state_path = md / "data" / INSTANCE_DIR / "engine-state.json"
+    legacy_path = md / "home" / ".agentmemory" / "engine-state.json"
+    if not _compose_state(target, port):
+        if state_path.exists() or legacy_path.exists() or not _port_free(port):
+            return {**status(target), "action": "stop-refused-unverified"}
+    else:
+        cli = checkout(root) / "dist" / "cli.mjs"
+        node = shutil.which("node")
+        if not node or not cli.is_file():
+            raise RuntimeError("Agent Memory CLI is unavailable")
+        cmd = [node, str(cli), "stop", "--instance", INSTANCE, "--port", str(port), "--data-dir", str(md / "data")]
+        result = run(cmd, env=service_env(target, cfg), cwd=str(md), capture_output=True, timeout=90,
+                     stdin=subprocess.DEVNULL)
+        if result.returncode != 0 or state_path.exists() or not _port_free(port):
+            return {**status(target), "action": "stop-incomplete"}
+    (md / "memory.pid").unlink(missing_ok=True)
+    return status(target)
 
 
 def recover(root, target, **kw):
-    """Stop (kills a live tree), remove stale pid/lock files, then start again."""
-    stop(root, target)
+    """Remove obsolete local locks and restart only after a verified stop."""
+    stopped = stop(root, target)
+    if stopped["state"] != "stopped" or "action" in stopped:
+        return stopped
     md = mem_dir(target)
     removed = []
-    for name in ("memory.pid", "data/compose/worker-compose.lock", "data/.lock", "data/lock", "data/LOCK"):
+    for name in ("memory.pid", f"data/{INSTANCE_DIR}/compose/worker-compose.lock", "data/compose/worker-compose.lock", "data/.lock", "data/lock", "data/LOCK"):
         p = md / name
         if p.is_file():
             p.unlink()
@@ -352,6 +329,8 @@ def recover(root, target, **kw):
 
 
 def run(root, target, action):
+    if action == "configure-codex":
+        return configure_codex(root, target)
     if action == "configure":
         return configure(root, target)
     if action == "status":
@@ -363,3 +342,7 @@ def run(root, target, action):
     if action == "recover":
         return recover(root, target)
     raise ValueError(f"unknown action {action}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(run_mcp(Path(sys.argv[1]), Path(sys.argv[2])))

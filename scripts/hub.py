@@ -466,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
     bg = sub.add_parser("budget", add_help=False)
     bg.add_argument("rest", nargs=argparse.REMAINDER)
     mem = sub.add_parser("memory")
-    mem.add_argument("action", choices=("start", "stop", "status", "recover", "configure"))
+    mem.add_argument("action", choices=("start", "stop", "status", "recover", "configure", "configure-codex"))
     mem.add_argument("--target", required=True, type=Path)
     back = sub.add_parser("rollback")
     back.add_argument("--target", required=True, type=Path)
@@ -545,8 +545,11 @@ def main(argv: list[str] | None = None) -> int:
                 from . import memory as agent_memory
             except ImportError:
                 import memory as agent_memory
-            print(json.dumps(agent_memory.run(ROOT, args.target, args.action), indent=2))
-            return 0
+            result = agent_memory.run(ROOT, args.target, args.action)
+            print(json.dumps(result, indent=2))
+            return int(result.get("action") in (
+                "stop-refused-unverified", "stop-incomplete", "started-not-healthy-yet",
+            ))
         if args.cmd == "rollback":
             result = rollback(args.target, args.backup)
             print(json.dumps(result, indent=2))

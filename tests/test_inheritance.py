@@ -41,7 +41,7 @@ class InheritanceTests(Isolated, unittest.TestCase):
         sub = self.tmp / sid / "subagents"
         sub.mkdir(parents=True, exist_ok=True)
         if used:
-            row = {"message": {"id": "m", "usage": {"input_tokens": used}}}
+            row = {"type": "assistant", "message": {"id": "m", "usage": {"input_tokens": used}}}
             (sub / "agent-a.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
             (sub / "agent-a.meta.json").write_text('{"finished": true}', encoding="utf-8")
         for r in range(running):
@@ -93,7 +93,7 @@ class InheritanceTests(Isolated, unittest.TestCase):
         install(hub.ROOT, project, "core", fetch_external=False)
         self.assert_inherited(project)
         self.assertEqual(0, self.delegate(project, "researcher", sid="a").returncode)
-        row = {"message": {"id": "m", "usage": {"input_tokens": 42000}}}  # that executor then spent 42000
+        row = {"type": "assistant", "message": {"id": "m", "usage": {"input_tokens": 42000}}}  # that executor then spent 42000
         (self.tmp / "a/subagents/agent-a.jsonl").write_text(json.dumps(row) + chr(10), encoding="utf-8")
         (self.tmp / "a/subagents/agent-a.meta.json").write_text('{"finished": true}', encoding="utf-8")
         blocked = self.delegate(project, "researcher", sid="b")  # new session, same phase
