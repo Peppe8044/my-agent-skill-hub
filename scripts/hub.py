@@ -35,6 +35,7 @@ REQUIRED = (
     ".claude/hooks/model_guard.py",
     "docs/GOVERNANCE.md", "docs/WORK_LOG.md", "docs/CHANGELOG.md",
     "docs/EXCEPTIONS.md", "docs/ARCHITECTURE.md",
+    "templates/codex/config.toml",
     "templates/project/PROJECT_BRIEF.md",
     "templates/project/STACK_DECISION.md",
     "templates/project/WORK_LOG.md",

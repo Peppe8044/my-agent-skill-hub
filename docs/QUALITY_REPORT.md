@@ -130,3 +130,10 @@
   - GitHub Actions: pendiente; se comprueba tras el push.
 - **Estado:** APROBADO para revisión. La fusión está BLOQUEADA hasta que el owner la autorice y la CI pase en verde.
 - **Revisor / fecha:** orquestador Opus (claude-opus-5-5), 2026-11-28. Ejecutores: claude-sonnet-5-5 (código y documentación) y claude-haiku-5-5 (entorno).
+
+## Fase 6.1 · Codex
+
+- `python -m unittest discover -s tests` salió con código 0 en Windows (182 pruebas). La suite verifica la denegación de delegaciones agotadas y la reconciliación del TOML.
+- `python scripts/hub.py validate`, `python -m compileall -q` sobre los archivos Python modificados y `git diff --check` pasaron.
+- Revisión de seguridad. La red se habilita en el sandbox workspace-write de los proyectos de confianza. Los permisos externos siguen bajo control del runtime. Los ejemplos MCP remiten a autenticación local mediante OAuth o una variable de entorno.
+- Validación del PR #7 pendiente de publicación. Validación nativa MCP bloqueada por la falta de un directorio de configuración resoluble en la sesión.

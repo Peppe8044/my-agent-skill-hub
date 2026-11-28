@@ -61,7 +61,7 @@ def build_hub(tmp):
     root = Path(tmp) / "hub"
     for rel in ("AGENTS.md", "CLAUDE.md", "MODEL_POLICY.json", ".claude/settings.json",
                 ".claude/hooks/model_guard.py", "registry/integrations.json",
-                "templates/agent-hub/catalog.py"):
+                "templates/agent-hub/catalog.py", "templates/codex/config.toml"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REAL / rel, root / rel)
     for name, model in (("orchestrator", "opus"), ("worker", "sonnet")):

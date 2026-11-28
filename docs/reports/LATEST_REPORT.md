@@ -1,106 +1,102 @@
-Copia de PHASE_06_CODEX_REPORT.md
+Copia de PHASE_06_1_REPORT.md
 
-# Reporte de fase 06: Integración nativa de Codex CLI
+# Reporte de fase 06.1: Autonomía y cierre de Codex
 
 Documento sintético generado de forma determinista. No incluye registros completos.
 
 ## 1. Número de fase y objetivo
 
-Fase 6: Integración nativa de Codex CLI
+Fase 6.1: Autonomía y cierre de Codex
 
-Objetivo: Usar Codex CLI con ChatGPT en el hub y heredar su configuración en proyectos instalados.
+Objetivo: Entregar los valores de autonomía a proyectos del hub y resolver la regresión de pruebas del PR #7.
 
 ## 2. Resumen ejecutivo
 
-- TOML nativo con sandbox de solo lectura, un hilo de agentes y profundidad máxima de uno.
-- install, new, bootstrap y update usan el manifiesto y las reglas existentes de reconciliación.
-- El servidor local de Codex detectó 45 skills habilitadas en .agents/skills. La prueba funcional usó context-budget y leyó AGENTS.md.
+- La plantilla del instalador entrega workspace-write, red, aprobación never y un hilo con profundidad de uno.
+- Los 13 fallos de Windows y Ubuntu se originaban en datos de prueba sin el campo type: assistant.
+- GitHub y ClickUp respondieron mediante los conectores de la sesión. Quedan bloqueados el TOML raíz, la comprobación de MCP en la CLI nativa y la publicación.
 
 ## 3. Estado inicial y estado final
 
 **Estado inicial:**
-- Base dd252ab en feat/agent-memory-integration. PR #6 abierto para revisión.
+- PR #7 en 60b6e69. La CI de Ubuntu fallaba en pruebas y omitía el control documental.
 
 **Estado final:**
-- Configuración de Codex cargada y comprobada en el hub. Rama feat/codex-cli-integration basada en la cabeza del PR #6.
+- Cambios locales en la rama feat/codex-cli-integration. El PR #7 conserva el SHA revisado.
 
 ## 4. Componentes implementados
 
-- TOML de proyecto, integración en el instalador y respaldo de configuración local mediante la reconciliación existente.
-- Guía de inicio, límites, skills y contrato futuro de Claude hacia Codex.
-- Generador de reportes con sufijo descriptivo y selección del último por fase.
+- Plantilla compartida, reconciliación existente y contrato documentado de traspaso futuro en solo lectura.
 
 ## 5. Archivos creados y modificados
 
 Creados:
-- .codex/config.toml
+- templates/codex/config.toml
+- docs/reports/data/PHASE_06_1.json
+- docs/reports/PHASE_06_1_REPORT.md
+
+Modificados:
+- scripts/hub.py
+- scripts/project_install.py
+- tests/test_bootstrap.py
+- tests/test_external_install.py
+- tests/test_inheritance.py
+- tests/test_project_install.py
 - docs/CODEX.md
+- docs/ARCHITECTURE.md
 - docs/PROJECT_BRIEF.md
 - docs/TASK_PLAN.md
 - docs/decisions/0007-codex-project-config.md
-- docs/reports/data/PHASE_06_CODEX.json
-- docs/reports/PHASE_06_CODEX_REPORT.md
-
-Modificados:
-- AGENTS.md
-- scripts/project_install.py
-- scripts/phase_report.py
-- tests/test_project_install.py
-- tests/test_bootstrap.py
-- tests/test_phase_report.py
-- docs/ARCHITECTURE.md
 - docs/WORK_LOG.md
-- docs/CHANGELOG.md
 - docs/QUALITY_REPORT.md
+- docs/CHANGELOG.md
 - docs/reports/LATEST_REPORT.md
 
 ## 6. Versiones y dependencias
 
-- Codex CLI 0.172.0 en Windows, autenticado mediante ChatGPT
-- Python 3.13.15
+- Python 3.13 en Windows. Workflow existente en Ubuntu.
 
 ## 7. Comandos relevantes ejecutados
 
-- `python -m unittest tests.test_project_install tests.test_bootstrap tests.test_phase_report`: 36 pruebas, OK
-- `python scripts/hub.py validate`: PASS
-- `python -m compileall -q <archivos Python modificados>`: Código de salida 0
-- `codex app-server --listen stdio://`: config/read mostró capa de proyecto activa. skills/list detectó 45 skills habilitadas en .agents/skills.
-- `codex exec --ephemeral --strict-config --sandbox read-only --json <prompt>`: Código de salida 0 y turn.completed con uso medido
-- `codex mcp list --json`: Sin servidores registrados en la CLI probada
-- `python -m unittest tests.test_inheritance`: 13 fallos de aserción en la ejecución ampliada, reproducidos en dd252ab
+- `python -m unittest tests.test_inheritance (antes de la corrección)`: 13 fallos reproducidos
+- `python -m unittest discover -s tests`: 182 pruebas pasaron en Windows
+- `python scripts/hub.py validate; python -m compileall -q sobre los archivos Python modificados; git diff --check`: Pasaron
+- `codex mcp list --json`: La CLI no pudo localizar CODEX_HOME
+- `git add; git push origin HEAD:feat/codex-cli-integration`: index.lock denegado y conexión de red bloqueada
 
 ## 8. Resultados reales de pruebas
 
 | Prueba | Estado | Evidencia |
 |---|---|---|
-| Instalación, bootstrap, actualización y reportes | ✅ pasó | 36 pruebas focalizadas en Windows |
-| Esquema nativo y descubrimiento de skills | ✅ pasó | TOML activo, 45 skills, incluidas context-budget, strategic-compact y token-budget |
-| Turno autenticado en Codex | ✅ pasó | Devolvió /status desde context-budget y la instrucción de AGENTS.md sobre lecturas acotadas |
-| Presupuesto heredado de Claude | ❌ falló | Mismos 13 fallos de aserción en dd252ab y en la rama de fase 6 bajo Windows |
-| Llamadas MCP y delegación desde Claude | ⏳ pendiente | Fuera de la prueba funcional. El contrato de traspaso quedó documentado. |
+| CI del SHA anterior | ❌ falló | Ubuntu, ejecución 46197765165, mismos 13 fallos |
+| Presupuesto e instalación en Windows | ✅ pasó | 182 pruebas, incluidas herencia, presupuesto y conservación del TOML personalizado |
+| Reporte 6.1 y LATEST_REPORT | ✅ pasó | Validación determinista aislada. El control global detectó diferencias en ocho reportes previos. |
+| GitHub y ClickUp en los conectores de sesión | ✅ pasó | Lectura del PR y de la CI. Consulta de jerarquía de profundidad cero en ClickUp. |
+| Autenticación MCP de Codex CLI | ⏳ pendiente | El proceso no pudo resolver el directorio de configuración. |
+| CI de la corrección | ⏳ pendiente | Requiere publicar los cambios. |
 
 ## 9. Evidencia de funcionamiento
 
-- La CLI confirmó la carga de la configuración del proyecto y la disponibilidad de las tres skills de optimización. La parte manual de strategic-compact usa /compact. El libro y los hooks de Claude son específicos de su runtime.
-- Uso de la sesión principal: no medido. Prueba funcional: 51.685 tokens de entrada, 38.912 de ellos en caché, y 109 de salida. Escritura de caché y salida de razonamiento: 0. Fuente: turn.completed.usage. Modelo efectivo y límites semanales: no medidos.
+- La ayuda local de Codex confirma las opciones del comando de traspaso. No se inició Claude. Uso de la sesión principal no medido. Sin ejecutores.
 
 ## 10. Riesgos y hallazgos de seguridad
 
-- Los límites nativos regulan hilos y profundidad. Las restricciones de gasto de Claude requieren su propio runtime.
-- Los endpoints MCP HTTP del registro son candidatos para Codex. Autenticación y llamadas de herramientas quedan por verificar antes de habilitarlos.
-- El TOML hereda la reconciliación del instalador. Revisar propuestas antes de incorporarlas y confiar en el proyecto solo tras revisar su contenido.
+- El sandbox administrado prevalece sobre el TOML. Registra MCP solo para recursos autorizados y usa credenciales locales.
 
 ## 11. Decisiones técnicas y justificación
 
-- Configuración local del proyecto: Hace reproducible la instalación sin depender del perfil global.
-- PR apilado sobre feat/agent-memory-integration: Aísla la revisión de los cambios de fase 6.
+- Conservar el filtro de mensajes assistant: La prueba usa el mismo formato de transcripción que el controlador y el rastreador de uso.
 
 ## 12. Consumo de tokens por agente y modelo
 
-| Agente | Modelo | Tokens | Llamadas a herramientas | Duración (s) | Fuente |
-|---|---|---|---|---|---|
-| Codex CLI, prueba funcional | no medido | 51794 | 0 | 0.0 | turn.completed.usage, entrada + salida, caché incluida en entrada |
-| **Total** |  | 51794 | 0 | 0.0 |  |
+No registrado en la evidencia disponible.
+
+### Consumo medido por usage_tracker (orquestador y ejecutores por separado)
+
+| Rol | Modelo | Entrada | Salida | Escritura caché | Lectura caché | Mensajes |
+|---|---|---|---|---|---|---|
+| ejecutores | claude-sonnet-5-5 | 156 | 55497 | 280267 | 6830080 | 78 |
+| orquestador | claude-opus-5-5 | 292 | 110801 | 401405 | 12900746 | 143 |
 
 ## 13. Costos medidos
 
@@ -108,33 +104,32 @@ No registrado en la evidencia disponible.
 
 ## 14. Duración de la fase
 
-No medida.
+No registrado en la evidencia disponible.
 
 ## 15. Problemas encontrados y soluciones
 
-- Fallos heredados de aserción del presupuesto: Reproducidos en una copia temporal de dd252ab. La revisión del presupuesto queda en su ámbito original.
+- El sandbox denegó la escritura del TOML raíz y del índice Git: Se completó la plantilla en la ruta del instalador. La publicación y la sincronización del hub requieren una sesión con esos permisos.
 
 ## 16. Componentes pendientes
 
-- Revisión del PR de fase 6 y verificación futura del traspaso desde Claude.
+- Sincronizar .codex/config.toml con la plantilla, verificar MCP nativo, publicar y comprobar la nueva CI del PR #7.
 
 ## 17. Decisiones que requieren autorización
 
-- La incorporación de servidores MCP y la delegación entre runtimes requieren una decisión futura.
+- El owner autorizó commit y push a la rama de trabajo. El sandbox de la sesión impidió ambas operaciones.
 
 ## 18. Commits, Pull Requests y enlaces
 
 **Commits:**
-- 7e4c516 feat(hub): integrate Codex CLI project configuration
+No registrado en la evidencia disponible.
 
 **Pull Requests:**
-- PR #7 abierto para revisión de fase 6 sobre feat/agent-memory-integration
-- PR #6 abierto, pendiente de revisión de seguridad
+- #7, abierto en el SHA 60b6e69
 
 **Enlaces:**
 - https://github.com/Peppe8044/my-agent-skill-hub/pull/7
-- https://github.com/Peppe8044/my-agent-skill-hub/pull/6
+- https://github.com/Peppe8044/my-agent-skill-hub/actions/runs/46197765165
 
 ## 19. Recomendación para la siguiente fase
 
-Revisar el PR de Codex de forma independiente. Mantener la revisión de seguridad del PR #6 en su rama.
+Completar las operaciones bloqueadas desde una sesión autorizada y verificar los checks del nuevo SHA. Para revertir una instalación, recuperar la configuración previa desde el respaldo del instalador.

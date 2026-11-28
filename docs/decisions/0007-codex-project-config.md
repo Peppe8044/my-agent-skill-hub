@@ -4,6 +4,6 @@
 
 El hub necesita que Codex funcione en el repositorio central y en los destinos. Se eligió versionar un TOML mínimo y tramitarlo con el manifiesto, las copias de respaldo y la reconciliación del instalador. Mantener la configuración en el perfil global habría dependido del equipo de cada usuario. Traducir automáticamente agentes, hooks y MCP de Claude habría añadido permisos y dependencias difíciles de verificar.
 
-El valor predeterminado de solo lectura permite inspeccionar repositorios. Una ejecución de edición requiere elegir explícitamente `workspace-write`. El límite nativo acota el paralelismo y la profundidad. La disponibilidad de skills sigue el proceso de instalación existente y la cuota se observa con el runtime. Los proyectos que ya personalizaron su TOML revisan la propuesta antes de incorporarla.
+En fase 6.1 el owner autorizó `workspace-write`, red para ese sandbox y `approval_policy = "never"` como valores predeterminados de proyecto. El instalador toma los valores de `templates/codex/config.toml`, separado del TOML del hub. Un archivo gestionado sin cambios locales se actualiza y un proyecto con TOML personalizado recibe una propuesta para revisión. El límite nativo acota el paralelismo y la profundidad. La disponibilidad de skills sigue el proceso de instalación existente y la cuota se observa con el runtime.
 
 Para retirar la integración de un proyecto, revierte el commit que introdujo el TOML o recupera la configuración previa desde el respaldo del instalador si está disponible. Conserva cualquier edición local posterior.

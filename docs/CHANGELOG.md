@@ -90,3 +90,8 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - HUB-007: project MCP defaults, approved external skill installation and diagnostics.
 
 - HUB-008: one-command bootstrap, local diagnostics and verified launcher.
+
+## Fase 6.1
+
+- El instalador entrega valores de autonomía de Codex para proyectos de confianza y conserva archivos TOML personalizados.
+- Las pruebas de herencia del presupuesto usan datos de transcripción válidos en Windows y en CI.

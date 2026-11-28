@@ -293,9 +293,7 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
         files[str(rel).replace("\\", "/")] = data
     for rel in ("AGENTS.md", "CLAUDE.md", mp.HOOK_REL):
         add(rel, (root / rel).read_bytes())
-    codex_config = ".codex/config.toml"
-    if (root / codex_config).is_file():
-        add(codex_config, (root / codex_config).read_bytes())
+    add(".codex/config.toml", (root / "templates/codex/config.toml").read_bytes())
     for src in sorted((root / ".claude/agents").glob("*.md")):
         add(src.relative_to(root), src.read_bytes())
     own_skills = set()

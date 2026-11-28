@@ -3,3 +3,7 @@
 El mantenedor necesita ejecutar trabajo en el hub y sus proyectos con Codex CLI mientras la disponibilidad de Claude es limitada. La integración debe heredar una configuración de proyecto segura, reutilizar las skills portables, conservar los archivos locales, documentar las diferencias de runtime y poder verificarse con una prueba pequeña autenticada mediante ChatGPT.
 
 La fase parte de `dd252ab`, en una rama propia cuyo PR se apila sobre el PR #6. El alcance excluye Agent Memory, OpenViking, configuración global, cambios en los adaptadores Claude y ejecución de Claude Code.
+
+## Fase 6.1
+
+El mantenedor necesita editar de forma autónoma dentro de proyectos de confianza y cerrar la validación del PR #7. La entrega permite escritura en el workspace con red y sin aprobaciones interactivas, mantiene un hilo y un nivel de agentes, conserva configuraciones personalizadas y restaura las pruebas reales del presupuesto. Las pruebas de MCP deben distinguir el conector de la sesión y el transporte nativo de Codex CLI. Se mantiene la revisión pendiente de ambos PR.

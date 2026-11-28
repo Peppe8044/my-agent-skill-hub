@@ -20,7 +20,7 @@ flowchart TD
 ## Componentes
 - `AGENTS.md`: política duradera mínima y rutas de skills.
 - `agents/`: responsabilidades conceptuales; `.claude/agents/`: adaptadores nativos Claude Code.
-- `.codex/config.toml`: configuración nativa de proyecto, heredada mediante el instalador. Ver [guía de Codex](CODEX.md).
+- `templates/codex/config.toml` es la fuente del instalador para el `.codex/config.toml` de cada proyecto. Ver [guía de Codex](CODEX.md).
 - `skills/`: fuente canónica de procedimientos portables (Agent Skills); `.claude/skills/` y `.agents/skills/` son copias generadas por `hub.py sync`.
 - `stacks/catalog.json`: alternativas y factores de idoneidad; **no** es un mandato tecnológico.
 - `templates/project/`: evidencia de evaluación, decisiones, implementación y control.

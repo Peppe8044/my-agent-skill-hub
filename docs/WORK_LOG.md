@@ -244,3 +244,10 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
 - Decisión: solo lectura como valor inicial, edición explícita en el workspace y límites nativos de agentes. Revisión de seguridad: sin nuevos comandos MCP, credenciales, cambios de confianza global ni hooks de Codex. Un TOML personalizado permanece en destino y la propuesta se revisa en `.agent-hub/incoming/`.
 - Evidencia: 36 pruebas focalizadas, validador del hub, compilación de los archivos Python tocados, descubrimiento de 45 skills mediante el servidor local y un turno autenticado de solo lectura. Los 13 fallos de aserción de la suite de presupuesto heredada se reprodujeron sobre `dd252ab`.
 - El PR #7 se abrió sobre la rama del PR #6. El mantenedor conserva el control de la revisión y de cualquier conexión MCP. [PR #7](https://github.com/Peppe8044/my-agent-skill-hub/pull/7) · [Reporte de fase](reports/PHASE_06_CODEX_REPORT.md).
+
+## 2026-11-28 · Fase 6.1
+
+- Revisada la CI del PR #7 en Ubuntu y reproducidos los 13 fallos en Windows. Los datos de prueba carecían de `type: assistant`. Se alinearon con el formato de transcripción del controlador y se mantuvieron sus aserciones y límites.
+- El instalador usa `templates/codex/config.toml` en los cuatro flujos. Las pruebas cubren instalación, creación, bootstrap, actualización de TOML gestionado y conservación byte a byte del personalizado. La guía documenta configuración MCP y el traspaso futuro de solo lectura.
+- Pasaron 182 pruebas en Windows, la validación del hub, la compilación de los archivos modificados y `git diff --check`. GitHub y ClickUp respondieron a consultas de lectura en los conectores de sesión. La CLI nativa no pudo localizar `CODEX_HOME`.
+- La escritura sobre `.codex/config.toml` y el índice Git fue denegada. La red bloqueó el push. Restan sincronizar el TOML del hub, publicar y comprobar la CI del nuevo SHA. Para rollback en un destino, recupera el TOML anterior desde el respaldo del instalador.
