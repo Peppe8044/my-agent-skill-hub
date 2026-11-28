@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Stop hook: token usage per session into .agent-hub/usage/<session_id>.json (numbers only).
+On Stop and SubagentStop it also refreshes the executor budget ledger through model_guard.refresh,
+so the budget is updated as soon as an executor finishes (same counting rule in both hooks).
 The hook path never exits non-zero. CLI: usage_tracker.py --summary [--project P]
 """
 import glob
+import importlib.util
 import json
 import os
 import re
@@ -37,7 +40,8 @@ def add_models(dst, models):
 
 
 def read_models(path):
-    """Per-model counts from assistant lines; one entry per message.id (last line wins)."""
+    """Per-model counts from assistant lines; one entry per message.id (last line wins).
+    model_guard.file_usage applies the same rule to the budget ledger."""
     seen = {}
     with open(path, encoding="utf-8", errors="replace") as fh:
         for index, line in enumerate(fh):
@@ -49,8 +53,9 @@ def read_models(path):
                 continue
             msg = rec.get("message") or {}
             usage, model, mid = msg.get("usage"), msg.get("model"), msg.get("id")
-            if not isinstance(usage, dict) or not isinstance(model, str):
+            if not isinstance(usage, dict):
                 continue
+            model = model if isinstance(model, str) else "unknown"
             seen[mid if isinstance(mid, str) else ("line", index)] = (model, usage)
     models = {}
     for model, usage in seen.values():
@@ -113,11 +118,29 @@ def track(payload, proj):
     return "written"
 
 
+def refresh_budget(payload, proj):
+    """Update the model_guard budget ledger (same folder) for this session."""
+    guard = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_guard.py")
+    if not os.path.isfile(guard):
+        return
+    spec = importlib.util.spec_from_file_location("model_guard_budget", guard)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.refresh(payload, proj)
+
+
 def hook_main():
+    payload, proj = None, project_dir()
     try:
-        track(json.load(sys.stdin), project_dir())  # non-object payloads raise and are skipped
+        payload = json.load(sys.stdin)
+        track(payload, proj)  # non-object payloads raise and are skipped
     except Exception as exc:  # the Stop hook must never block the session
         print(f"{HOOK}: skipped ({type(exc).__name__}: {str(exc)[:120]})", file=sys.stderr)
+    try:
+        if isinstance(payload, dict):
+            refresh_budget(payload, proj)
+    except Exception as exc:
+        print(f"{HOOK}: budget refresh skipped ({type(exc).__name__})", file=sys.stderr)
     return 0
 
 
