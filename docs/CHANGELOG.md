@@ -1,5 +1,8 @@
 # Changelog del hub
 
+## Unreleased — fase 5 (2026-11-28)
+- Agent Memory por proyecto: `scripts/memory.py` y `hub.py memory start|stop|status|recover|configure --target <dir>`. Servicio local en 127.0.0.1, datos en `.agent-hub/memory/` (git-ignorado), sin APIs de pago, sin hooks de captura. `bootstrap`/`update` escriben config, entrada MCP `agentmemory` en `.mcp.json` y `.gitignore` de forma idempotente (no arrancan el servicio); `probe_memory` usa el puerto del proyecto. ADR-0006.
+
 ## Unreleased — corrección del lanzador (2026-11-28)
 - `launch` valida el hub central con `hub.validate` en lugar de exigir `.agent-hub/manifest.json`; los proyectos instalados mantienen la validación del manifiesto. Si `start-phase` falla, no se inicia Claude.
 
@@ -83,3 +86,8 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - HUB-007: project MCP defaults, approved external skill installation and diagnostics.
 
 - HUB-008: one-command bootstrap, local diagnostics and verified launcher.
+
+## Fase 6.2
+
+- Corregidos los fixtures de presupuesto.
+- Agent Memory agrega configuraci?n Codex bajo demanda y limita el apagado a una instancia Compose del proyecto.

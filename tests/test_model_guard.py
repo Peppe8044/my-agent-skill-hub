@@ -247,6 +247,48 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(2, proc.returncode)
         self.assertEqual(50000, self.status()["phase_budget"])
 
+    def test_last_line_per_message_wins_like_usage_tracker(self):
+        t = self.session("s1")
+        rows = [{"type": "assistant", "message": {"id": "m1", "model": "claude-x", "usage": {
+            "input_tokens": n, "output_tokens": 0, "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0}}} for n in (10, 70)]
+        (self.root / "s1/subagents/agent-a.jsonl").write_text(
+            "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        self.assertEqual(0, self.delegate(t, "s1").returncode)
+        self.assertEqual(70, self.status()["sessions"]["s1"]["weighted"])
+        tracker = HOOK.parent / "usage_tracker.py"
+        spec = importlib.util.spec_from_file_location("usage_tracker_parity", tracker)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        models = mod.read_models(str(self.root / "s1/subagents/agent-a.jsonl"))
+        self.assertEqual(70, models["claude-x"]["input_tokens"])
+
+    def test_subagent_stop_refreshes_the_ledger(self):
+        t = self.session("s1")
+        self.assertEqual(0, self.delegate(t, "s1").returncode)  # recorded at 0 before the executor ran
+        self.session("s1", per_message=300, messages=1)  # the executor then spent 300
+        event = {"hook_event_name": "SubagentStop", "session_id": "s1", "transcript_path": t}
+        self.assertEqual(0, call(self.project, event).returncode)
+        state = json.loads((self.project / ".agent-hub/budget/state.json").read_text(encoding="utf-8"))
+        self.assertEqual(300, state["sessions"]["s1"]["weighted"])
+
+    def test_usage_tracker_stop_hook_refreshes_the_ledger(self):
+        t = self.session("s1", per_message=250, messages=1)
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=str(self.project))
+        proc = subprocess.run([sys.executable, str(HOOK.parent / "usage_tracker.py")],
+                              input=json.dumps({"hook_event_name": "SubagentStop", "session_id": "s1",
+                                                "transcript_path": t}),
+                              capture_output=True, text=True, timeout=30, env=env)
+        self.assertEqual(0, proc.returncode)
+        state = json.loads((self.project / ".agent-hub/budget/state.json").read_text(encoding="utf-8"))
+        self.assertEqual(250, state["sessions"]["s1"]["weighted"])
+
+    def test_status_refreshes_instead_of_showing_zero(self):
+        t = self.session("s1")
+        self.assertEqual(0, self.delegate(t, "s1").returncode)
+        self.session("s1", per_message=400, messages=1)
+        self.assertEqual(400, self.status()["phase_used_weighted"])
+
     def test_start_phase_and_keep_if_same(self):
         t = self.session("s1", per_message=100, messages=1)
         self.delegate(t, "s1")

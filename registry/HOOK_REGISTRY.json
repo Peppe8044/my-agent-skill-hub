@@ -1802,7 +1802,7 @@
       "files": [
         {
           "path": ".claude/hooks/model_guard.py",
-          "sha256": "f71c9418fa67b78bfa00eb113e5082ffe19da0d8795d17db9d33b610eadcff8f"
+          "sha256": "36251d9619d531851c1601e35f5ab53f6b91b8ee01bea660e854eb8da8fb26a4"
         }
       ],
       "install_paths": [
@@ -1839,7 +1839,7 @@
       "files": [
         {
           "path": ".claude/hooks/usage_tracker.py",
-          "sha256": "afedc8868c54de87fed2febd02a971f8797cd6548943f92e653ce7efc6970bad"
+          "sha256": "a9fcb26ed2b29145bc6e0b181353727982b1aaee48319ee59906c331e38454a7"
         }
       ],
       "install_paths": [

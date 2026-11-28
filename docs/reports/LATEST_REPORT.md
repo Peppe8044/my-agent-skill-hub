@@ -1,176 +1,144 @@
-Copia de PHASE_04_1_REPORT.md
+Copia de PHASE_05_1_REPORT.md
 
-# Reporte de fase 04.1: Corrección urgente del consumo de tokens y herencia obligatoria
+# Reporte de fase 05.1: Cierre de fase 5: libro de presupuesto, skills de optimización e identidad de procesos
 
 Documento sintético generado de forma determinista. No incluye registros completos.
 
 ## 1. Número de fase y objetivo
 
-Fase 4.1: Corrección urgente del consumo de tokens y herencia obligatoria
+Fase 5.1: Cierre de fase 5: libro de presupuesto, skills de optimización e identidad de procesos
 
-Objetivo: Corregir sin nueva auditoría los hallazgos de consumo confirmados e incorporar las optimizaciones al núcleo reutilizable para que todos los proyectos, nuevos y existentes, las hereden y las cumplan de verdad.
+Objetivo: Registrar el parche del libro de presupuesto aplicado por el owner, habilitar strategic-compact y context-budget en el propio hub, verificar la identidad de procesos en Agent Memory y comprobar que el consumo se actualiza al terminar cada ejecutor.
 
 ## 2. Resumen ejecutivo
 
-- El presupuesto de ejecutores ahora es técnico y persistente: model_guard bloquea antes de delegar con 50.000 tokens ponderados por fase y por sesión, una reserva de 10.000 por ejecutor activo y un libro que sobrevive a las sesiones nuevas.
-- Mide input, output, cache creation y cache read por separado (cache read con peso 0,1). Si no puede medir, bloquea salvo recuperación autorizada.
-- token-budget es obligatoria de forma efectiva: model_guard deniega los agentes que no la precargan, los built-ins y fork; catalog.py la inyecta en los agentes externos al activarlos.
-- install, new, bootstrap, update (nuevo) y launch aplican la política, los hooks de protección y medición, el effort por modelo, las skills ECC compatibles y los informes. update conserva solo los valores ajustables del proyecto.
-- Prueba real en Claude Code superada: delegación a Haiku con token-budget cargada, bloqueo por presupuesto de sesión, bloqueo de general-purpose y bloqueo de la fase en una sesión nueva.
-- Esta fase no lanzó ejecutores en el hub (0 tokens). La prueba real consumió 23.876 tokens de Haiku y USD 0,52 en total.
-- Desviación corregida: el orquestador asumió la implementación (unos 2,2 M tokens ponderados). Las reglas reutilizables limitan ahora a Opus a coordinar, planificar, decidir y aceptar resultados, y a ejecutar comandos deterministas cortos; la implementación corresponde a Sonnet. Los informes muestran el consumo del orquestador y el de los ejecutores por separado.
+- Parche phase-5.1-budget-ledger.patch verificado: git apply --check -R coincide con el árbol de trabajo. El commit queda pendiente del owner porque command_guard impide que la sesión prepare commits con archivos de hooks.
+- strategic-compact y context-budget (ECC, tier active, sha256 del registro) se instalan en .claude/skills y .agents/skills del hub con hub.py sync. validate comprueba sus copias contra el registro sin requerir el submódulo.
+- Disponibilidad efectiva: Claude Code listó ambas skills como disponibles en esta sesión tras la sincronización.
+- Agent Memory: stop solo mata un PID si está en memory.pid, escucha en un puerto del proyecto, su línea de comandos referencia el runtime del proyecto y su hora de creación coincide. Si la identidad no puede leerse, no lo mata y lo devuelve en unverified.
+- Consumo tras el ejecutor: el libro registró 191.812 ponderados al finalizar, sin otra delegación de por medio, y coincide exactamente con usage_tracker. La corrección funciona.
+- La fase 5.1 superó su presupuesto (191.812 frente a 50.000) con una sola delegación. La revisión de seguridad queda bloqueada y el PR #6 no se fusiona.
 
 ## 3. Estado inicial y estado final
 
 **Estado inicial:**
-- token-budget era solo texto; model_guard comprobaba un tope por sesión que se reiniciaba y excluía cache read.
-- Si no podía medir, model_guard permitía delegar; usage_tracker solo se ejecutaba en Stop.
-- orchestrator.md obligaba a delegar incluso las tareas sencillas y exigía reinvocar las skills precargadas; bootstrap lanzaba Opus con effort high.
-- Los proyectos existentes no tenían una vía de actualización que conservara sus valores ni que garantizara la herencia.
+- Parche del libro aplicado por el owner sin commit.
+- Skills de optimización solo en proyectos destino.
+- stop identificaba procesos solo por el puerto en escucha.
 
 **Estado final:**
-- MODEL_POLICY.json es la fuente única: presupuestos, pesos, reserva, concurrencia 1/2, 1 reintento y mandatory_agent_skills.
-- model_guard aplica el modelo, las skills obligatorias, la concurrencia (tope 2), el presupuesto de fase y sesión y el bloqueo sin medición, con valores centrales de respaldo para proyectos desactualizados.
-- hub.py update y launch con actualización previa; usage_tracker obligatorio en Stop y SubagentStop en todos los perfiles.
-- Requisito permanente documentado en docs/GOVERNANCE.md y verificado por tests/test_inheritance.py en proyectos temporales aislados.
+- 2 skills ECC activas en el hub, verificadas por validate.
+- Verificación de identidad fail-closed en memory.stop.
+- Libro de presupuesto actualizado en SubagentStop y con paridad respecto a usage_tracker.
 
 ## 4. Componentes implementados
 
-- .claude/hooks/model_guard.py (presupuesto persistente, skills obligatorias, valores de respaldo y CLI --budget)
-- scripts/project_install.py (fusión segura de MODEL_POLICY.json con claves ajustables y overrides en el manifiesto)
-- scripts/bootstrap.py (update y launch con actualización previa, effort medium y --phase)
-- scripts/hub.py (comandos update y budget; skills obligatorias tomadas de la política)
-- templates/agent-hub/catalog.py (inyección de skills obligatorias en los agentes externos)
-- scripts/hooks_manager.py (registro por evento; usage_tracker obligatorio)
-- scripts/phase_report.py (informes de subfase PHASE_04_1)
-- scripts/external_scan.py (activación de ECC strategic-compact y context-budget)
-- Reglas: AGENTS.md, CLAUDE.md, GOVERNANCE.md, orchestrator.md y token-budget
+- scripts/hub.py: HUB_ACTIVE_EXTERNAL, sync de skills externas activas y check_hub_active_external en validate.
+- scripts/memory.py: process_identity, registro de la hora de creación en start y verificación en stop.
 
 ## 5. Archivos creados y modificados
 
 Creados:
-- tests/test_inheritance.py
-- docs/reports/data/PHASE_04_1.json
-- docs/reports/PHASE_04_1_REPORT.md
+- .claude/skills/strategic-compact/SKILL.md
+- .claude/skills/context-budget/SKILL.md
+- .agents/skills/strategic-compact/SKILL.md
+- .agents/skills/context-budget/SKILL.md
+- docs/reports/data/PHASE_05_1.json
+- docs/reports/PHASE_05_1_REPORT.md
 
 Modificados:
-- .claude/hooks/model_guard.py
-- .claude/settings.json
-- .claude/agents/orchestrator.md
-- .claude/agents/supervisor.md
-- MODEL_POLICY.json
-- AGENTS.md
-- CLAUDE.md
-- docs/GOVERNANCE.md
-- docs/AGENT_PROTOCOL.md
-- docs/OPERATING_GUIDE.md
-- skills/token-budget/SKILL.md (y sus copias de runtime)
-- agents/README.md, agents/orchestrator.md y agents/supervisor.md
-- scripts/bootstrap.py, hub.py, model_policy.py, project_install.py, hooks_manager.py, phase_report.py y external_scan.py
-- templates/agent-hub/catalog.py y templates/project/TOKEN_METRICS.md
-- registry/hook_decisions.json y registros regenerados
-- tests de model_guard, hooks_manager, bootstrap, external_scan y phase_report
-- docs/WORK_LOG.md, docs/CHANGELOG.md y docs/reports/LATEST_REPORT.md
+- scripts/hub.py
+- scripts/memory.py
+- tests/test_hub.py
+- tests/test_memory.py
+- docs/WORK_LOG.md
+- docs/EXCEPTIONS.md
+- docs/reports/LATEST_REPORT.md
+- Owner, pendientes de commit: model_guard.py, usage_tracker.py, tests/test_model_guard.py, registry/HOOK_REGISTRY.json, docs/HOOK_SECURITY_REPORT.md
 
 ## 6. Versiones y dependencias
 
-- Claude Code 2.1.332
-- ECC en el commit fijado 4adeee6732a1 (solo se consultó el inventario existente)
-- Python 3 de la biblioteca estándar en los hooks
+- ECC en el commit fijado 4adeee67
+- Python 3
+- Claude Code (claude-opus-5-5 como orquestador, claude-sonnet-5-5 como ejecutor)
 
 ## 7. Comandos relevantes ejecutados
 
-- `python -m unittest discover -s tests`: 150 tests OK con submódulos
-- `python scripts/hub.py validate`: PASS
-- `python scripts/hub.py update --target <proyecto temporal>`: sin errores ni conflictos; presupuestos propios conservados; usage_tracker en SubagentStop
-- `claude -p --agent orchestrator --model opus --effort medium (2 sesiones)`: permitido, bloqueado por sesión, bloqueado por built-in y bloqueado por fase
-- `python scripts/hub.py hooks registry --check`: sin desviaciones
+- `git apply --check -R docs/patches/phase-5.1-budget-ledger.patch`: sin errores: el parche está aplicado tal cual
+- `git add (archivos de hooks) && git commit`: denegado por command_guard: el commit queda pendiente del owner
+- `python scripts/hub.py sync`: 90 copias (43x2 del hub + 4 externas); lo ejecutó el ejecutor
+- `python -m unittest tests.test_memory tests.test_hub`: Ran 30 tests, OK (orquestador)
+- `python scripts/hub.py validate`: PASS (orquestador)
+- `python scripts/hub.py budget status`: fase 5.1: 191812 usados de 50000; restante -141812
 
 ## 8. Resultados reales de pruebas
 
 | Prueba | Estado | Evidencia |
 |---|---|---|
-| Suite completa con submódulos | ✅ pasó | 150 tests OK |
-| Herencia en proyectos new de los 10 tipos | ✅ pasó | tests/test_inheritance.py ejecuta el hook instalado en cada proyecto |
-| Proyecto de juego (install) y fase que sobrevive a una sesión nueva | ✅ pasó | bloqueo con el mensaje de fase |
-| Actualización de un proyecto existente | ✅ pasó | conserva executor_budget_per_phase; restablece executors y max_parallel_agents; un agente desactualizado sin token-budget queda denegado hasta update |
-| Agentes externos al activarse | ✅ pasó | skills obligatorias inyectadas en las formas sin lista, en bloque y en línea |
-| La política local no amplía los límites centrales | ✅ pasó | opus denegado, concurrencia limitada a 2, presupuesto por defecto y token-budget siempre exigida |
-| launch actualiza antes de abrir la sesión | ✅ pasó | mandatory_agent_skills restaurado y --effort pasado |
-| Presupuesto en model_guard | ✅ pasó | ponderación, reserva, fase persistente, paralelismo, bloqueo sin medición y recuperación, start-phase y valores por defecto |
-| Prueba real de presupuesto en Claude Code | ✅ pasó | 4 comprobaciones superadas en 2 sesiones reales |
+| Parche del owner presente | ✅ pasó | git apply --check -R sin errores |
+| Skills ECC activas en el hub | ✅ pasó | validate PASS; pruebas de sync, de copia alterada y de copia ausente |
+| Disponibilidad en Claude Code | ✅ pasó | el harness listó context-budget y strategic-compact en esta sesión |
+| Identidad de procesos en stop | ✅ pasó | pruebas unitarias: el PID verificado se mata; no se matan los de línea de comandos ajena, hora distinta, identidad ilegible o PID inválido |
+| Consumo actualizado tras el ejecutor | ✅ pasó | state.json registró 191812 tras SubagentStop, igual que usage_tracker (30+13220+79917+986446x0,1) |
+| Revisión de seguridad | ⏳ pendiente | bloqueada: presupuesto de fase agotado; no se delegó |
 
 ## 9. Evidencia de funcionamiento
 
-- Sesión real 1: researcher (Haiku) permitido; respondió el título del paso 9 de token-budget («Budget and sessions»), lo que demuestra que la skill se cargó. La segunda delegación se denegó con «23876 used + 10000 reserved > 20000 (executor_budget_per_session)» y general-purpose con «not a project agent».
-- Sesión real 2 (sesión nueva, misma fase): denegada con «executor token budget for phase 4.1-real exhausted: 23876 used + 10000 reserved > 20000».
-- Lo medido por el libro (23.876) coincide con modelUsage de Claude Code para Haiku: input 2, output 220 y cache creation 23.654.
-- usage_tracker registró ambas sesiones, con el subagente researcher, solo con conteos y sin contenido.
+- process_identity se ejecutó contra un PID real en Windows y devolvió la línea de comandos y la hora (ejecutor). No se ha probado en POSIX ni de extremo a extremo con un servicio vivo.
 
 ## 10. Riesgos y hallazgos de seguridad
 
-- Un ejecutor que ya está en marcha puede superar el presupuesto: el hook solo actúa antes de cada delegación y Claude Code no ofrece un tope de tokens por subagente.
-- --max-budget-usd solo existe en modo -p; no hay --max-turns en la ayuda de la CLI. La cancelación de tareas en segundo plano se hace con TaskStop.
-- Los agentes integrados quedan denegados; las búsquedas de solo lectura usan researcher (Haiku).
-- El consumo del orquestador no se limita técnicamente: solo se reduce con sesiones nuevas por fase y effort medium.
+- Si la línea de comandos de node o iii no contiene la ruta de external/agentmemory ni la de .agent-hub/memory, stop deja el proceso vivo (fail-closed). Es seguro, pero requiere una prueba en vivo.
+- Revisión de seguridad de Agent Memory pendiente (EXCEPTIONS).
+- El presupuesto de 50.000 ponderados por fase no cubre ni una delegación típica de Sonnet (unos 190.000 con cache read x0,1).
 
 ## 11. Decisiones técnicas y justificación
 
-- Presupuesto técnico y persistente en model_guard: La skill es texto y no limitaba el consumo; el hook se ejecuta siempre antes de delegar.
-- Denegar los built-ins y los agentes sin token-budget: Es la única forma de que la skill sea obligatoria de verdad para cada ejecutor.
-- update conserva solo las claves ajustables: Preserva la configuración del proyecto sin permitir ampliar modelos, concurrencia ni skills obligatorias.
-- usage_tracker obligatorio en Stop y SubagentStop: La medición debe existir en todos los perfiles y por ejecutor.
-- Reutilizar solo strategic-compact y context-budget de ECC: Aportan control de contexto sin hooks nuevos; cost-tracking requiere su propio servicio.
-- Rol del orquestador limitado a coordinar: Absorber la implementación en Opus evade el presupuesto de ejecutores y es más caro; Sonnet implementa y Haiku hace las tareas simples.
+- Solo strategic-compact y context-budget activos en el hub (allowlist HUB_ACTIVE_EXTERNAL): El registro tiene 15 skills activas para proyectos destino; el hub solo necesita las de optimización.
+- T3 y T4 en una sola delegación: Archivos disjuntos; un único arranque de contexto ahorra tokens.
 
 ## 12. Consumo de tokens por agente y modelo
 
 | Agente | Modelo | Tokens | Llamadas a herramientas | Duración (s) | Fuente |
 |---|---|---|---|---|---|
-| Ejecutores en el hub | ninguno (trabajo determinista hecho por el orquestador) | 0 | 0 | 0.0 | sin delegaciones |
-| Prueba real: researcher | claude-haiku-5-5 (effort medium) | 23876 | 0 | 0.0 | modelUsage de claude -p y libro de presupuesto |
-| Orquestador de esta sesión (fase 4.1) | claude-opus-5-5 | 2219632 | 0 | 0.0 | transcripción: input 134, output 120.203, cache creation 238.468 y cache read 18.608.274 (ponderado con cache read 0,1) |
-| Orquestador: ajuste mínimo de gobernanza y cierre | claude-opus-5-5 | 61331 | 0 | 0.0 | transcripción: output 6.179, cache creation 7.714 y cache read 474.339 (ponderado); sin delegación posible porque el presupuesto de la sesión está agotado |
-| **Total** |  | 2304839 | 0 | 0.0 |  |
+| orchestrator (Opus, sesión principal; medición parcial) | claude-opus-5-5 | 160935 | 0 | 0.0 | usage_tracker: input 26, output 7.682, cache creation 56.006, cache read 972.213 x0,1 |
+| P5.1-T3+T4 backend-engineer | claude-sonnet-5-5 (observado en la transcripción) | 191812 | 15 | 147.0 | usage_tracker y libro de presupuesto (valores idénticos); harness: subagent_tokens 81.461 |
+| **Total** |  | 352747 | 15 | 147.0 |  |
 
 ## 13. Costos medidos
 
-- Prueba real de presupuesto en Claude Code (2 sesiones): USD 0.52 (fuente: total_cost_usd)
+No registrado en la evidencia disponible.
 
 ## 14. Duración de la fase
 
-No medida con precisión; la prueba real duró dos ejecuciones cortas de claude -p.
+Ejecutor: 147 s. Sesión: 7 minutos (de 19:19:41 a 19:26:11 UTC, medidos con date).
 
 ## 15. Problemas encontrados y soluciones
 
-- La primera prueba real chocó con el límite de 5 horas de la cuenta: Se repitió después del reinicio del límite y fue correcta.
-- Las sesiones anteriores no reflejaban el gasto posterior a su última delegación: El libro guarda la transcripción de cada sesión y la recalcula en cada comprobación.
-- Los proyectos existentes no recibían SubagentStop porque el registro comparaba solo el comando: Los hooks se registran por par evento-comando.
-- Los proyectos con política propia quedaban sin presupuesto: Fusión segura en update y valores centrales de respaldo en el hook.
-- Opus implementó directamente la fase (unos 2,2 M tokens ponderados del orquestador), sustituyendo a Sonnet: AGENTS.md, orchestrator.md y token-budget fijan el límite del rol (solo comandos deterministas cortos y ediciones triviales; la implementación va a Sonnet y nunca se absorbe para ahorrar presupuesto de ejecutores). usage_tracker y el informe separan el orquestador de los ejecutores.
+- command_guard impide preparar commits con archivos de hooks desde la sesión: El commit del parche queda como acción del owner; no se esquivó el guard.
 
 ## 16. Componentes pendientes
 
-- Iniciar la fase 5 en una sesión nueva cuando el owner lo indique.
-- Agent Memory, OpenViking, Codex y MCP nuevos (restricción vigente).
-- Tope por subagente: no existe en Claude Code; vigilar nuevas versiones.
+- Owner: commit del parche (hooks, tests/test_model_guard.py, HOOK_REGISTRY, HOOK_SECURITY_REPORT).
+- Revisión de seguridad de Agent Memory (security-reviewer, sonnet): bloqueada por presupuesto.
+- Prueba en vivo de memory stop con un servicio real.
+- No fusionar el PR #6 hasta completar la revisión de seguridad.
 
 ## 17. Decisiones que requieren autorización
 
-- Autorizados por el owner: presupuestos de 50.000 tokens ponderados, bloqueo de agentes integrados y política de herencia.
-- Fusión del PR #4 autorizada si todas las validaciones son satisfactorias.
+- La revisión de seguridad requiere presupuesto de una nueva fase o una decisión del owner. No se amplió el presupuesto.
 
 ## 18. Commits, Pull Requests y enlaces
 
 **Commits:**
-- Fase 4.1: presupuesto persistente, skills obligatorias efectivas y herencia (ver el PR #4)
+- feat(hub): ECC optimization skills in the hub and process identity check in Agent Memory (phase 5.1)
 
 **Pull Requests:**
-- #4 feat/ecc-hooks-integration (actualizado, sin fusionar)
+- #6 feat/agent-memory-integration: actualizado, sin fusionar (revisión de seguridad pendiente)
 
 **Enlaces:**
-- https://github.com/Peppe8044/my-agent-skill-hub/pull/4
+- https://github.com/Peppe8044/my-agent-skill-hub/pull/6
 
 ## 19. Recomendación para la siguiente fase
 
-En una sesión nueva, desde la raíz de my-agent-skill-hub: python scripts/hub.py launch --target . --phase 5 (usa LATEST_REPORT.md como traspaso; el libro de presupuesto abre la fase 5).
+Owner: (1) commit del parche de hooks; (2) abrir una fase con presupuesto para la revisión de seguridad de Agent Memory y la prueba en vivo de stop; (3) fusionar el PR #6 solo con la revisión aprobada.

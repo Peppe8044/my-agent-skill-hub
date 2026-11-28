@@ -206,3 +206,38 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
   - `python -m unittest discover -s tests` → Ran 154 tests, OK.
   - `python scripts/hub.py validate` → PASS.
 - **Ejecución:** orchestrator (self), cambio de pocas líneas; ejecutores: ninguno (0 tokens). Riesgo bajo-medio (lanzador; sin cambios en hooks ni en la política): verificación por diff y pruebas focalizadas.
+
+### 2026-11-28 — HUB-014 — Fase 5 (P5-T1): Agent Memory local y aislado por proyecto
+- **Objetivo:** integrar `external/agentmemory` (commit 5c9e2e6) como componente reutilizable: sin APIs de pago, datos y puerto por proyecto, solo MCP, sin hooks de captura, sin cambios globales. ADR-0006.
+- **Cambios:** `scripts/memory.py` (nuevo: configure/start/stop/status/recover), `scripts/hub.py` (subcomando `memory`), `scripts/bootstrap.py` (`bootstrap`/`update` llaman a `memory.configure`; `probe_memory` usa el puerto del proyecto), `tests/test_memory.py` (12 pruebas), `docs/decisions/0006-agent-memory.md`, `docs/CHANGELOG.md`. `project_install.py` e `integrations.py` sin cambios (la fusión de `.mcp.json` se hace en `memory.py`).
+- **Dependencias:** `cd external/agentmemory && npm install --ignore-scripts && npm run build` (311 paquetes; `node_modules`/`dist` ignorados en el submódulo). El build modificó archivos rastreados de `plugin/scripts` en el submódulo (pendiente de restaurar; el sistema denegó `git checkout` automático).
+- **Pruebas en vivo (2 proyectos temporales, Windows, Node 24):** (1) health OK en 127.0.0.1:3430 y :3530; (2) `remember` 201; (3) `smart-search` devuelve la decisión; (4) persiste tras stop/start; (5) el otro proyecto no la ve; (7) `bootstrap` dos veces: `.mcp.json` con una sola entrada `agentmemory` y otros servidores preservados, `.gitignore` con una línea, sin cambios en la segunda ejecución. `~/.agentmemory` no se creó.
+- **Hallazgos:** el CLI se demoniza (el PID lanzado no sirve; se registran los PID que escuchan) y `agentmemory stop` oficial es necesario para reapar el demonio Compose; sin él el siguiente arranque falla ("Worker Compose daemon alive but REST not ready"). Corregido en `stop`/`recover`.
+- **Verificación:** `python -m unittest tests.test_memory` → 12 OK; `python -m unittest discover -s tests` → Ran 166 tests, OK; `python scripts/hub.py validate` → PASS.
+- **Seguridad:** solo loopback; claves de proveedores eliminadas del entorno del servicio; secreto en `data/secret` (ignorado por git), nunca en `.mcp.json`; sin hooks de captura. Riesgo residual: rutas absolutas en `.mcp.json`; descarga del motor `iii` en el primer arranque; comprobación MCP real con Claude Code pendiente (orquestador).
+- **Responsable:** backend-engineer (sonnet). Consumo de tokens: no medido.
+- **Verificación del orquestador (self):**
+  - Prueba MCP con Claude Code (`claude -p --model haiku --strict-mcp-config --mcp-config .mcp.json`) en un proyecto temporal: recuperó la decisión sintética KIWIOBSIDIAN (`claude-haiku-5-5`, 4 turnos, 29 737 tokens ponderados, USD 0,0051). Sin memoria: respondió «unknown» (2 turnos, 21 448 tokens ponderados, USD 0,0038).
+  - Hallazgo en la revisión del diff, corregido: `stop` podía matar un PID reutilizado tras un reinicio, a partir de un `memory.pid` obsoleto. Ahora solo mata los PID que siguen escuchando en los puertos del proyecto. Prueba nueva: `test_stop_never_kills_reused_pid`. Comprobado en vivo: start, stop, sin puertos en LISTENING.
+  - `python -m unittest tests.test_memory` → Ran 13 tests, OK. `python -m unittest discover -s tests` → Ran 167 tests, OK. `python scripts/hub.py validate` → PASS.
+  - Consumo del ejecutor: 827 116 tokens ponderados (transcripción; harness: 126 243), 63 herramientas, 1 932 s. El libro de presupuesto registró 0, así que la medición falló y el presupuesto de 50 000 se superó sin bloqueo.
+  - Sin revisión de seguridad por presupuesto agotado (ver EXCEPTIONS).
+- 2026-11-28 — Cierre de fase 5, sesión 2 (orchestrator, claude-opus-5-5):
+  - PR #5 fusionado (`gh pr merge 5 --merge` → dc0b5a6; CI validation SUCCESS). PR #6 rebasado a main (`gh pr edit 6 --base main` → CLEAN). PR #6 sin fusionar.
+  - external/agentmemory: `git diff --numstat` → 0 líneas y blob idéntico a HEAD; los 17 `M` son solo el chequeo de autocrlf. No se restauró ni descartó nada.
+  - Agent Memory sigue bajo demanda: el único contacto es la entrada MCP y el sondeo de salud de bootstrap; ningún hook consulta memoria.
+  - Diagnóstico del libro de presupuesto: se actualiza solo en el PreToolUse de la siguiente delegación y cuenta la primera línea por message.id (usage_tracker cuenta la última).
+  - Diagnóstico de strategic-compact/context-budget: tier active, pero solo se instalan en proyectos destino; el hub no los tiene en .claude/skills.
+  - Delegación P5-T2 (backend-engineer, sonnet) denegada por el guard de modelos: 827116 + 10000 > 50000. Ampliación de 50 000 no aplicable sin cambiar la política. Ejecutores en la sesión: 0. Opus: 390 410 ponderados (parcial).
+  - `python scripts/phase_report.py check --usage-dir ""` → check: correcto.
+
+### 2026-11-28 — HUB-015 — Fase 5.1: cierre de la fase 5
+- **Parche del owner** (`docs/patches/phase-5.1-budget-ledger.patch`): `git apply --check -R` → sin errores (aplicado tal cual). El commit lo hace el owner: command_guard deniega preparar commits con archivos de hooks desde la sesión.
+- **P5.1-T3 + T4** (backend-engineer, sonnet; una sola delegación): skills ECC `strategic-compact` y `context-budget` sincronizadas en `.claude/skills` y `.agents/skills` del hub (allowlist `HUB_ACTIVE_EXTERNAL`; validate compara sha256 con el registro); `memory.stop` verifica la identidad (línea de comandos y hora de creación) y no mata nada sin verificar (`unverified`).
+- **Verificación del orquestador (self):** `python -m unittest tests.test_memory tests.test_hub` → Ran 30 tests, OK; `python scripts/hub.py validate` → PASS; Claude Code lista ambas skills como disponibles.
+- **Consumo tras el ejecutor:** `budget status` → 191 812 ponderados tras SubagentStop, idéntico a usage_tracker. Ejecutor: 15 herramientas, 147 s, harness 81 461 sin ponderar. Orquestador: 160 935 ponderados (medición parcial).
+- **Revisión de seguridad:** bloqueada; la fase 5.1 superó el presupuesto (191 812 frente a 50 000). PR #6 sin fusionar. Reporte: `docs/reports/PHASE_05_1_REPORT.md`.
+
+## 2026-11-28 ? Fase 6.2
+
+Se corrigieron dos fixtures de presupuesto para usar registros de asistente y se limit? la parada de Agent Memory al flujo Compose aislado. La exportaci?n del PR #6 pas? 175 pruebas en Windows. El motor real arranc? y el proceso ajeno sobrevivi? al intento de stop. La parada viva y la CI de la rama quedan pendientes. El sandbox deneg? leer la identidad CIM. El consumo de la sesi?n principal no se midi?. No hubo ejecutores ni consumo de Claude. [Evidencia de seguridad](SECURITY_REVIEW.md)

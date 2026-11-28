@@ -6,9 +6,11 @@ Exit 0 = allow (silent). Exit 2 = deny (reason on stderr). Fails closed.
 
 It also enforces the executor token budget of MODEL_POLICY.json per phase and per session.
 Usage is read from this session's subagent transcripts (input, output, cache creation and
-cache read, each message once) and persisted per phase in .agent-hub/budget/state.json, so
-a new session does not reset the phase. Limitation: the check runs before each delegation;
-an executor that is already running cannot be stopped by a hook and may exceed the budget.
+cache read) with the same rule as usage_tracker.py (assistant lines, one entry per message.id,
+the last line wins) and persisted per phase in .agent-hub/budget/state.json, so a new session
+does not reset the phase. The ledger is refreshed before each delegation, on SubagentStop/Stop
+(usage_tracker.py calls refresh()) and by `--budget status`. Limitation: an executor that is
+already running cannot be stopped by a hook and may exceed the budget.
 
 Every delegation must target a project agent (.claude/agents) that preloads the mandatory
 skills (MODEL_POLICY.json mandatory_agent_skills, token-budget always included) and whose
@@ -87,12 +89,44 @@ def load_policy(project):
 
 
 # ------------------------------------------------------------------ budget ledger
+def as_int(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def file_usage(path):
+    """Same rule as usage_tracker.read_models: assistant lines, one per message.id, last line wins."""
+    last = {}
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for index, line in enumerate(handle):
+            if '"usage"' not in line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(rec, dict) or rec.get("type") != "assistant":
+                continue
+            message = rec.get("message") or {}
+            row, mid = message.get("usage"), message.get("id")
+            if isinstance(row, dict):
+                last[mid if isinstance(mid, str) else ("line", index)] = row
+    return {category: sum(as_int(row.get(field)) for row in last.values())
+            for category, field in FIELDS.items()}
+
+
+def main_transcript(path):
+    """A subagent transcript path (<session>/subagents/agent-*.jsonl) maps to its session transcript."""
+    if isinstance(path, str) and os.path.basename(os.path.dirname(path)) == "subagents":
+        return os.path.dirname(os.path.dirname(path)) + ".jsonl"
+    return path
+
+
 def session_usage(transcript_path):
     """(usage by category, executors still running) for this session, or None if unmeasurable."""
     if not isinstance(transcript_path, str) or not transcript_path.endswith(".jsonl") \
             or not os.path.isfile(transcript_path):
         return None
-    usage, active, seen = {k: 0 for k in FIELDS}, 0, set()
+    usage, active = {k: 0 for k in FIELDS}, 0
     folder = os.path.join(transcript_path[:-len(".jsonl")], "subagents")
     if not os.path.isdir(folder):
         return usage, 0
@@ -107,25 +141,18 @@ def session_usage(transcript_path):
             if not meta.get("finished"):
                 active += 1
         elif name.startswith("agent-") and name.endswith(".jsonl"):
-            with open(path, encoding="utf-8", errors="replace") as handle:
-                for line in handle:
-                    if '"usage"' not in line:
-                        continue
-                    try:
-                        message = json.loads(line).get("message") or {}
-                    except ValueError:
-                        continue
-                    row, key = message.get("usage"), (name, message.get("id"))
-                    if not isinstance(row, dict) or key in seen:
-                        continue
-                    seen.add(key)
-                    for category, field in FIELDS.items():
-                        usage[category] += int(row.get(field) or 0)
+            for category, count in file_usage(path).items():
+                usage[category] += count
     return usage, active
 
 
 def weighted(usage, weights):
     return int(round(sum(float(weights.get(k, DEFAULT_WEIGHTS[k])) * usage.get(k, 0) for k in FIELDS)))
+
+
+def policy_weights(policy):
+    weights = policy.get("budget_weights")
+    return weights if isinstance(weights, dict) and set(weights) == set(FIELDS) else DEFAULT_WEIGHTS
 
 
 def load_state(project):
@@ -156,16 +183,47 @@ def phase_used(state):
     return sum(int(s.get("weighted") or 0) for s in state["sessions"].values())
 
 
+def refresh_sessions(state, weights, skip=None):
+    """Re-measure every recorded session of the phase from its transcript, when it still exists."""
+    for other, record in state["sessions"].items():
+        if other != skip and isinstance(record, dict) and record.get("transcript"):
+            again = session_usage(record["transcript"])
+            if again is not None:
+                record["usage"], record["weighted"] = again[0], weighted(again[0], weights)
+
+
+def record_session(event, state, weights):
+    """Measure this session into the ledger; (session weighted total, active executors) or None."""
+    transcript = main_transcript(event.get("transcript_path"))
+    measured = session_usage(transcript)
+    if measured is None:
+        return None
+    usage, active = measured
+    session_id = str(event.get("session_id") or os.path.basename(transcript)[:-len(".jsonl")])
+    total = weighted(usage, weights)
+    refresh_sessions(state, weights, skip=session_id)
+    state["sessions"][session_id] = {"usage": usage, "weighted": total, "transcript": transcript}
+    return total, active
+
+
+def refresh(event, project):
+    """SubagentStop/Stop: update the ledger right after an executor finishes. Never blocks."""
+    try:
+        policy, state = load_policy(project), load_state(project)
+        if isinstance(event, dict) and record_session(event, state, policy_weights(policy)) is not None:
+            save_state(project, state)
+    except Exception as exc:  # a stop hook must never block the session
+        sys.stderr.write("model_guard: budget refresh skipped (%s)\n" % type(exc).__name__)
+    return 0
+
+
 def check_budget(event, project, policy):
     per_phase = limit(policy, "executor_budget_per_phase")
     per_session = limit(policy, "executor_budget_per_session")
     reserve = limit(policy, "executor_budget_reserve_per_active")
     max_parallel = limit(policy, "max_parallel_agents")
-    weights = policy.get("budget_weights")
-    if not isinstance(weights, dict) or set(weights) != set(FIELDS):
-        weights = DEFAULT_WEIGHTS
     state = load_state(project)
-    measured = session_usage(event.get("transcript_path"))
+    measured = record_session(event, state, policy_weights(policy))
     if measured is None:
         if int(state.get("recovery_delegations") or 0) > 0:
             state["recovery_delegations"] = int(state["recovery_delegations"]) - 1
@@ -174,18 +232,7 @@ def check_budget(event, project, policy):
         return deny("cannot measure executor token usage for this session (no readable transcript); "
                     "delegation blocked until the user authorizes recovery with "
                     "`python scripts/hub.py budget authorize-recovery 1` (MODEL_POLICY.json)")
-    usage, active = measured
-    session_id = str(event.get("session_id") or os.path.basename(event["transcript_path"])[:-len(".jsonl")])
-    session_total = weighted(usage, weights)
-    # Earlier sessions of this phase keep counting: refresh them from their transcripts when they
-    # still exist (their executors may have kept spending after their last delegation).
-    for other, record in state["sessions"].items():
-        if other != session_id and isinstance(record, dict) and record.get("transcript"):
-            again = session_usage(record["transcript"])
-            if again is not None:
-                record["usage"], record["weighted"] = again[0], weighted(again[0], weights)
-    state["sessions"][session_id] = {"usage": usage, "weighted": session_total,
-                                     "transcript": event["transcript_path"]}
+    session_total, active = measured
     save_state(project, state)
     if active >= max_parallel:
         return deny("%d executors still running; max_parallel_agents is %d (MODEL_POLICY.json)"
@@ -245,6 +292,8 @@ def model_verdict(tool_input, project, policy):
 def decide(event, project):
     if not isinstance(event, dict):
         return deny("malformed hook input; blocked (MODEL_POLICY.json)")
+    if event.get("hook_event_name") in ("SubagentStop", "Stop"):
+        return refresh(event, project)
     if event.get("tool_name") not in ("Agent", "Task"):
         return 0
     tool_input = event.get("tool_input")
@@ -271,6 +320,11 @@ def budget_cli(argv):
     args = [a for a in args if a != "--keep-if-same"]
     state, policy = load_state(project), load_policy(project)
     if args == ["status"]:
+        # Re-measure from the transcripts so status never shows a stale value (e.g. 0 before the
+        # next delegation) for executors that already finished.
+        refresh_sessions(state, policy_weights(policy))
+        if state["sessions"]:
+            save_state(project, state)
         used = phase_used(state)
         cap = limit(policy, "executor_budget_per_phase")
         print(json.dumps({"phase": state["phase"], "phase_used_weighted": used, "phase_budget": cap,
