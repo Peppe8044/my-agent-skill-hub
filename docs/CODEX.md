@@ -23,8 +23,8 @@ La plantilla `templates/codex/config.toml` entrega `workspace-write`, `approval_
 | `AGENTS.md` y reglas compartidas | Instrucciones del proyecto. Las aprobaciones y el sandbox son controles de Codex. |
 | `agents/` y `.claude/agents/` | Los roles se pueden usar como referencia para asignar una tarea. Los 30 adaptadores Markdown de Claude requieren una adaptación explícita al formato TOML de agentes de Codex. |
 | `MODEL_POLICY.json`, `model_guard`, `usage_tracker`, hooks ECC y `hub.py launch` | Integrados con Claude. Codex aplica la configuración de su proyecto y publica su propia telemetría. |
-| ClickUp y GitHub MCP | Los endpoints HTTP del registro son candidatos al transporte HTTP de Codex con autenticación propia. Para comprobar qué está activo en tu CLI, usa `codex mcp list` o `/mcp`. `.mcp.json` pertenece a Claude. Cada servidor que se necesite en Codex requiere configuración nativa revisada y una llamada de prueba, incluso si aparece conectado en otra aplicación. |
-| Agent Memory y OpenViking | Servicios independientes. La configuración nativa de esta fase no incluye conexiones a ellos. |
+| ClickUp, GitHub y Context7 | Transporte MCP HTTP nativo en Codex para proyectos de perfil `full`. Usa `/mcp` en una sesión del proyecto confiable. `.mcp.json` corresponde a Claude. |
+| Agent Memory | Activación local explícita mediante `memory configure-codex`. |
 
 ### Configuración nativa de MCP
 
@@ -33,13 +33,31 @@ En un proyecto de confianza, registra únicamente los servidores que se usarán.
 ```toml
 [mcp_servers.github]
 url = "https://api.githubcopilot.com/mcp/"
-bearer_token_env_var = "GITHUB_MCP_TOKEN"
+bearer_token_env_var = "GITHUB_PAT_TOKEN"
+http_headers = { "X-MCP-Readonly" = "true" }
 
 [mcp_servers.clickup]
 url = "https://mcp.clickup.com/mcp"
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
 ```
 
-Para GitHub, si se usa un token, inyéctalo desde el entorno local con acceso de solo lectura al repositorio requerido. Para ClickUp, usa `codex mcp login clickup` si la CLI ofrece OAuth. Comprueba la configuración con `codex mcp list --json` y valida cada conexión con una llamada de solo lectura al recurso autorizado. Los proyectos reciben los valores base de sandbox. La autenticación es local a cada entorno.
+El perfil `full` instala las entradas nativas de GitHub, ClickUp y Context7. El perfil `core` instala los valores base. Si el TOML contiene cambios locales, revisa `.agent-hub/incoming/.codex/config.toml` y conserva una entrada por servicio, también si tu configuración personal usa otro nombre para el mismo endpoint.
+
+- Exporta `GITHUB_PAT_TOKEN` en el entorno que inicia Codex. Dale acceso de lectura al repositorio autorizado. La configuración del Hub solicita el modo de solo lectura con `X-MCP-Readonly`.
+- Ejecuta `codex -c 'mcp_servers.clickup.url=https://mcp.clickup.com/mcp' mcp login clickup` y autoriza el workspace en el navegador. El override registra el endpoint para esa invocación.
+- Context7 permite consultar documentación pública de forma anónima en `https://mcp.context7.com/mcp`.
+
+Comprueba el registro con `/mcp` en una sesión nueva del proyecto. Para verificar acceso, lee el estado de un PR autorizado, la jerarquía de ClickUp a profundidad cero y la documentación de `pathlib`.
+
+Fuentes oficiales. [Codex MCP](https://developers.openai.com/codex/mcp), [GitHub MCP](https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md), [ClickUp MCP](https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server), [Context7](https://github.com/upstash/context7/blob/master/docs/resources/all-clients.mdx).
+
+### Agent Memory bajo demanda
+
+Ejecuta `python scripts/hub.py memory configure-codex --target PROYECTO` y luego `python scripts/hub.py memory start --target PROYECTO`. Abre Codex en el proyecto confiable tras comprobar `memory status`. La configuración contiene rutas absolutas locales. Si el TOML está versionado, conserva la entrada fuera de los commits. La sesión puede guardar o recuperar recuerdos mediante llamadas explícitas, sin hooks de captura.
+
+Cierra la instancia con `python scripts/hub.py memory stop --target PROYECTO`. Una parada incompleta conserva el estado y devuelve un código de error. Las instalaciones con un runtime anterior requieren reconciliación manual antes de arrancar la instancia aislada.
 
 ## Traspaso futuro desde Claude
 

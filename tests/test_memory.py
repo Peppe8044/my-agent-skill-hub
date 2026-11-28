@@ -1,6 +1,7 @@
 import json
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -39,6 +40,14 @@ class MemoryConfigTests(unittest.TestCase):
         lines = (self.p1 / ".gitignore").read_text().splitlines()
         self.assertEqual(lines.count(".agent-hub/memory/"), 1)
         self.assertIn("node_modules/", lines)
+
+    def test_codex_is_opt_in_and_idempotent(self):
+        self.assertTrue(m.configure_codex(ROOT, self.p1)["codex_changed"])
+        self.assertFalse(m.configure_codex(ROOT, self.p1)["codex_changed"])
+        cfg = tomllib.loads((self.p1 / ".codex/config.toml").read_text())
+        self.assertEqual({"agentmemory"}, set(cfg["mcp_servers"]))
+        self.assertFalse((self.p1 / ".mcp.json").exists())
+        self.assertFalse((m.mem_dir(self.p1) / "memory.pid").exists())
 
     def test_no_secrets_or_provider_in_config(self):
         m.configure(ROOT, self.p1)
@@ -100,21 +109,21 @@ class MemoryServiceTests(unittest.TestCase):
 
     def test_start_spawns_node_with_port_datadir_and_records_pid(self):
         popen = mock.Mock(return_value=Proc())
-        with mock.patch.object(m, "health", return_value=True), \
+        with mock.patch.object(m, "_port_free", return_value=True), \
+                mock.patch.object(m, "health", return_value=True), \
+                mock.patch.object(m, "_compose_state", return_value=True), \
                 mock.patch.object(m.shutil, "which", return_value="node"), \
                 mock.patch.object(m, "listener_pids", return_value=[4243]), \
                 mock.patch.object(m, "checkout", return_value=ROOT / "scripts"), \
                 mock.patch.object(Path, "is_file", return_value=True):
             with mock.patch.object(m, "_pid_alive", return_value=False):
-                res = m.start(ROOT, self.p, popen=popen, wait=1, sleep=lambda s: None,
-                              identity=lambda pid: ("cmd", "T%d" % pid))
+                res = m.start(ROOT, self.p, popen=popen, wait=1, sleep=lambda s: None)
         cmd = popen.call_args[0][0]
         port = m.read_config(self.p)["port"]
         self.assertIn(str(port), cmd)
         self.assertIn("--data-dir", cmd)
         self.assertEqual(popen.call_args[1]["env"]["AGENTMEMORY_DATA_DIR"], str(self.md / "data"))
         self.assertEqual(json.loads((self.md / "memory.pid").read_text())["pids"], [4242, 4243])
-        self.assertEqual(json.loads((self.md / "memory.pid").read_text())["created"], {"4242": "T4242", "4243": "T4243"})
         self.assertEqual(res["action"], "started")
 
     def test_start_requires_configuration_and_build(self):
@@ -124,74 +133,47 @@ class MemoryServiceTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 m.start(ROOT, self.p, popen=mock.Mock())
 
-    def test_stop_kills_all_pids_and_removes_pidfile(self):
-        (self.md / "memory.pid").write_text(json.dumps({"pid": 1, "pids": [1, 2]}))
-        kill = mock.Mock()
-        state = {"n": 0}
+    def test_stop_refuses_unverified_runtime_without_calling_upstream(self):
+        run = mock.Mock()
+        with mock.patch.object(m, "_port_free", return_value=False):
+            result = m.stop(ROOT, self.p, run=run)
+        self.assertEqual("stop-refused-unverified", result["action"])
+        run.assert_not_called()
 
-        def alive(pid):
-            state["n"] += 1
-            return state["n"] <= 2
-        res = m.stop(ROOT, self.p, alive=alive, kill=kill, sleep=lambda s: None, cli_stop=mock.Mock(),
-                     listeners=lambda port: [1, 2], identity=self.good)
-        self.assertEqual(kill.call_count, 2)
-        self.assertEqual(res["state"], "stopped")
-        self.assertFalse((self.md / "memory.pid").exists())
+    def test_stop_never_calls_upstream_for_legacy_pidfile(self):
+        run = mock.Mock()
+        legacy = self.md / "home" / ".agentmemory" / "worker.pid"
+        legacy.parent.mkdir()
+        legacy.write_text("7")
+        with mock.patch.object(m, "_port_free", return_value=True):
+            self.assertEqual("stopped", m.stop(ROOT, self.p, run=run)["state"])
+        run.assert_not_called()
+        self.assertTrue(legacy.exists())
 
-    def test_stop_never_kills_reused_pid(self):
-        (self.md / "memory.pid").write_text(json.dumps({"pids": [4242]}))
-        kill = mock.Mock()
-        m.stop(ROOT, self.p, alive=lambda pid: True, kill=kill, sleep=lambda s: None, cli_stop=mock.Mock(),
-               listeners=lambda port: [], identity=self.good)
-        kill.assert_not_called()
-        self.assertFalse((self.md / "memory.pid").exists())
-
-    def good(self, pid):
-        return ("node %s --port 1" % (m.checkout(ROOT) / "dist" / "cli.mjs"), "T1")
-
-    def _stop(self, pidfile, identity):
-        (self.md / "memory.pid").write_text(json.dumps(pidfile))
-        kill = mock.Mock()
-        res = m.stop(ROOT, self.p, alive=lambda pid: True, kill=kill, sleep=lambda s: None,
-                     cli_stop=mock.Mock(), listeners=lambda port: [7], identity=identity)
-        return kill, res
-
-    def test_stop_kills_verified_identity_with_matching_creation_time(self):
-        kill, res = self._stop({"pids": [7], "created": {"7": "T1"}}, self.good)
-        kill.assert_called_once_with(7)
-        self.assertEqual((res["pids"], res["unverified"]), ([7], []))
-
-    def test_stop_accepts_project_memory_dir_in_command_line(self):
-        ident = lambda pid: ("node x --data-dir %s" % m.mem_dir(self.p).as_posix().upper(), "T1")
-        kill, _ = self._stop({"pids": [7]}, ident)
-        if m.os.name == "nt":
-            kill.assert_called_once_with(7)
-
-    def test_stop_never_kills_foreign_command_line(self):
-        kill, res = self._stop({"pids": [7], "created": {"7": "T1"}}, lambda pid: ("python other.py --port 1", "T1"))
-        kill.assert_not_called()
-        self.assertEqual((res["pids"], res["unverified"]), ([], [7]))
-
-    def test_stop_never_kills_mismatched_creation_time(self):
-        kill, res = self._stop({"pids": [7], "created": {"7": "T0"}}, self.good)
-        kill.assert_not_called()
-        self.assertEqual(res["unverified"], [7])
-
-    def test_stop_fails_closed_when_identity_unreadable(self):
-        kill, res = self._stop({"pids": [7]}, lambda pid: None)
-        kill.assert_not_called()
-        self.assertEqual(res["unverified"], [7])
-
-    def test_process_identity_rejects_invalid_pid(self):
-        self.assertIsNone(m.process_identity("1; rm", run=mock.Mock()))
-        self.assertIsNone(m.process_identity(-1, run=mock.Mock()))
+    def test_stop_uses_project_compose_and_preserves_state_on_failure(self):
+        port = m.read_config(self.p)["port"]
+        data = self.md / "data" / m.INSTANCE_DIR
+        data.mkdir()
+        state = {"kind": "compose", "restPort": port, "composePid": 7,
+                 "namespace": f"agentmemory-{port}", "file": str(data / "compose" / "worker-compose.yaml"),
+                 "stateDir": str(data / "compose-state"), "engineUrl": f"ws://127.0.0.1:{port + 46023}"}
+        state_path = data / "engine-state.json"
+        state_path.write_text(json.dumps(state))
+        run = mock.Mock(return_value=mock.Mock(returncode=1))
+        with mock.patch.object(m.shutil, "which", return_value="node"), \
+                mock.patch.object(m, "checkout", return_value=ROOT), \
+                mock.patch.object(Path, "is_file", return_value=True):
+            result = m.stop(ROOT, self.p, run=run)
+        self.assertEqual("stop-incomplete", result["action"])
+        self.assertIn("--instance", run.call_args.args[0])
+        self.assertTrue(state_path.exists())
 
     def test_recover_removes_stale_pid_and_lock_then_starts(self):
         (self.md / "memory.pid").write_text(json.dumps({"pid": 9}))
         lock = self.md / "data/compose/worker-compose.lock"
         lock.parent.mkdir(parents=True, exist_ok=True)
         lock.write_text("x")
-        with mock.patch.object(m, "stop"), mock.patch.object(m, "_pid_alive", return_value=False), \
+        with mock.patch.object(m, "stop", return_value={"state": "stopped"}), mock.patch.object(m, "_pid_alive", return_value=False), \
                 mock.patch.object(m, "start", return_value={"action": "started"}) as st:
             res = m.recover(ROOT, self.p)
         self.assertFalse(lock.exists())

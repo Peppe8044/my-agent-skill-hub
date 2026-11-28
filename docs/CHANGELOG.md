@@ -95,3 +95,8 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 
 - El instalador entrega valores de autonomía de Codex para proyectos de confianza y conserva archivos TOML personalizados.
 - Las pruebas de herencia del presupuesto usan datos de transcripción válidos en Windows y en CI.
+## Fase 6.2
+
+- Los proyectos de perfil `full` reciben GitHub, ClickUp y Context7 en la configuración nativa de Codex.
+- Agent Memory añade `memory configure-codex` y limita la parada a instancias Compose verificadas.
+- Los fixtures del presupuesto del PR #6 usan registros de asistente con el mismo tipo que el controlador.

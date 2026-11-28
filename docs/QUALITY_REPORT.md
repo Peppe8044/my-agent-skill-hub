@@ -137,3 +137,9 @@
 - `python scripts/hub.py validate`, `python -m compileall -q` sobre los archivos Python modificados y `git diff --check` pasaron.
 - Revisión de seguridad. La red se habilita en el sandbox workspace-write de los proyectos de confianza. Los permisos externos siguen bajo control del runtime. Los ejemplos MCP remiten a autenticación local mediante OAuth o una variable de entorno.
 - Validación del PR #7 pendiente de publicación. Validación nativa MCP bloqueada por la falta de un directorio de configuración resoluble en la sesión.
+## Fase 6.2
+
+- `python -m unittest discover -s tests` pasó en Windows con 178 pruebas en el árbol del PR #7 y 175 en la exportación del PR #6.
+- `python scripts/hub.py validate`, `python -m compileall -q scripts tests` y `git diff --check` pasaron en el workspace. La validación de la exportación pasó con omisiones explícitas para gitlinks y submódulos.
+- Se verificaron el arranque real, loopback, estado saludable y la supervivencia de un proceso ajeno. El stop del motor vivo quedó bloqueado por CIM. Referencias y evidencia en [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+- Context7 respondió directamente por MCP HTTP. La lectura nativa de Codex quedó bloqueada en el handshake. GitHub y ClickUp requieren credenciales nativas. CI de los nuevos cambios pendiente de publicación.

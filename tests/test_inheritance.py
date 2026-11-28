@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from scripts import hub, model_policy as mp
 from scripts.bootstrap import launch, update, verify_project
-from scripts.project_install import digest, install
+from scripts.project_install import codex_config, digest, install
 from tests.support import Isolated
 
 GUARD = ".claude/hooks/model_guard.py"
@@ -52,9 +52,9 @@ class InheritanceTests(Isolated, unittest.TestCase):
         return subprocess.run([sys.executable, str(project / GUARD)], input=json.dumps(payload),
                               capture_output=True, text=True, env=env, timeout=30)
 
-    def assert_inherited(self, project):
+    def assert_inherited(self, project, profile="core"):
         self.assertEqual((hub.ROOT / GUARD).read_bytes(), (project / GUARD).read_bytes())
-        self.assertEqual((hub.ROOT / "templates/codex/config.toml").read_bytes(),
+        self.assertEqual(codex_config(hub.ROOT, profile),
                          (project / ".codex/config.toml").read_bytes())
         policy = json.loads((project / "MODEL_POLICY.json").read_text(encoding="utf-8"))
         self.assertEqual([], mp.validate_policy(policy))
@@ -85,7 +85,7 @@ class InheritanceTests(Isolated, unittest.TestCase):
         for kind in hub.PROJECT_KINDS:
             with self.subTest(kind=kind):
                 project = hub.new_project("demo-" + kind, kind, directory=self.tmp / "new")
-                self.assert_inherited(project)
+                self.assert_inherited(project, "full")
                 self.assert_enforced(project)
 
     def test_game_project_install_inherits_and_phase_survives_new_session(self):

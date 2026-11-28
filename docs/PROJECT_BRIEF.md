@@ -7,3 +7,7 @@ La fase parte de `dd252ab`, en una rama propia cuyo PR se apila sobre el PR #6. 
 ## Fase 6.1
 
 El mantenedor necesita editar de forma autónoma dentro de proyectos de confianza y cerrar la validación del PR #7. La entrega permite escritura en el workspace con red y sin aprobaciones interactivas, mantiene un hilo y un nivel de agentes, conserva configuraciones personalizadas y restaura las pruebas reales del presupuesto. Las pruebas de MCP deben distinguir el conector de la sesión y el transporte nativo de Codex CLI. Se mantiene la revisión pendiente de ambos PR.
+
+## Fase 6.2
+
+Habilitar GitHub, ClickUp y Context7 en Codex para proyectos de perfil `full`, y activar Agent Memory localmente a petición explícita. La aceptación requiere una lectura nativa por integración disponible, una parada verificada del motor real y supervivencia de un proceso ajeno que use el puerto. La corrección del presupuesto se aplica al PR #6 y la instalación nativa al PR #7.

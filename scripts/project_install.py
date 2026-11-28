@@ -271,6 +271,27 @@ def _prune_backups(base, keep=5):
         shutil.rmtree(old, ignore_errors=True)
 
 
+def codex_config(root, profile):
+    base = (root / "templates/codex/config.toml").read_bytes()
+    if profile == "core":
+        return base
+    servers = mcp_config(root)["mcpServers"]
+    github_url = servers["github"]["url"]
+    clickup_url = servers["clickup"]["url"]
+    return base + f"""
+[mcp_servers.github]
+url = {json.dumps(github_url)}
+bearer_token_env_var = "GITHUB_PAT_TOKEN"
+http_headers = {{ "X-MCP-Readonly" = "true" }}
+
+[mcp_servers.clickup]
+url = {json.dumps(clickup_url)}
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+""".encode("utf-8")
+
+
 def install(root, target, profile="full", fetch_external=True, *, home=None,
             runtime_scan=True, runner=None, which=None):
     root, target = Path(root).resolve(), Path(target).resolve()
@@ -293,7 +314,7 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
         files[str(rel).replace("\\", "/")] = data
     for rel in ("AGENTS.md", "CLAUDE.md", mp.HOOK_REL):
         add(rel, (root / rel).read_bytes())
-    add(".codex/config.toml", (root / "templates/codex/config.toml").read_bytes())
+    add(".codex/config.toml", codex_config(root, profile))
     for src in sorted((root / ".claude/agents").glob("*.md")):
         add(src.relative_to(root), src.read_bytes())
     own_skills = set()

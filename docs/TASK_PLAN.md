@@ -11,3 +11,11 @@
 2. Ajustar los datos de prueba al formato del controlador y comprobar la herencia del TOML en los cuatro flujos del instalador.
 3. Comprobar GitHub y ClickUp con el acceso disponible. Dejar preparado el contrato de traspaso de solo lectura a Codex CLI.
 4. Ejecutar los controles locales y publicar en la rama del PR #7 si el sandbox permite escribir metadatos de Git y usar la red. Registrar la CI y los bloqueos en el reporte de fase.
+## Fase 6.2
+
+- [x] Trasladar los dos fixtures del presupuesto y probar el árbol del PR #6 de forma aislada.
+- [x] Revisar el apagado de Agent Memory, recortar el entorno y probar un PID ajeno en Windows.
+- [x] Configurar MCP nativos en el instalador y comprobar que Codex carga los tres endpoints desde un proyecto confiable.
+- [x] Añadir configuración explícita de Agent Memory sin hooks.
+- [ ] Publicar ambos cambios y verificar sus checks.
+- [ ] Confirmar la parada del motor vivo con lectura CIM y repetir las tres lecturas por Codex nativo tras resolver credenciales y transporte.

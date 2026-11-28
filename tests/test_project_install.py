@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from scripts import hub, model_policy as mp
 from scripts.bootstrap import bootstrap, update, verify_project
-from scripts.project_install import PolicyConflictError, digest, install, norm_name, norm_url, parse_mcp_list
+from scripts.project_install import PolicyConflictError, codex_config, digest, install, norm_name, norm_url, parse_mcp_list
 from tests.support import Isolated
 
 CLICKUP = {"type": "http", "url": "https://mcp.clickup.com/mcp"}
@@ -41,6 +41,13 @@ class InstallTests(Isolated, unittest.TestCase):
         self.assertTrue((self.p / ".agents/skills/token-budget/SKILL.md").is_file())
         self.assertTrue((self.p / ".claude/hooks/model_guard.py").is_file())
         self.assertEqual(["clickup", "github"], sorted(first["mcp"]["added"]))
+        config = tomllib.loads((self.p / ".codex/config.toml").read_text(encoding="utf-8"))
+        native = config["mcp_servers"]
+        self.assertEqual({"github", "clickup", "context7"}, set(native))
+        for name in ("github", "clickup"):
+            self.assertEqual(self.mcp()[name]["url"], native[name]["url"])
+        self.assertEqual("true", native["github"]["http_headers"]["X-MCP-Readonly"])
+        self.assertEqual("GITHUB_PAT_TOKEN", native["github"]["bearer_token_env_var"])
         self.assertEqual("created", first["settings"])
         snapshot = tree(self.p)
         second = self.go()
@@ -71,7 +78,7 @@ class InstallTests(Isolated, unittest.TestCase):
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         report = update(hub.ROOT, self.p, home=self._home.name)
         self.assertNotIn(".codex/config.toml", report["installation"]["conflicts"])
-        self.assertEqual((hub.ROOT / "templates/codex/config.toml").read_bytes(), path.read_bytes())
+        self.assertEqual(codex_config(hub.ROOT, "full"), path.read_bytes())
 
     def test_update_preserves_existing_codex_config(self):
         self.go()
@@ -82,7 +89,7 @@ class InstallTests(Isolated, unittest.TestCase):
         self.assertIn(".codex/config.toml", report["installation"]["conflicts"])
         self.assertEqual(custom, config.read_bytes())
         self.assertEqual(
-            (hub.ROOT / "templates/codex/config.toml").read_bytes(),
+            codex_config(hub.ROOT, "full"),
             (self.p / ".agent-hub/incoming/.codex/config.toml").read_bytes(),
         )
 
