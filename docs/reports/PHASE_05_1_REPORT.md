@@ -109,7 +109,7 @@ No registrado en la evidencia disponible.
 
 ## 14. Duración de la fase
 
-Ejecutor: 147 s. Sesión: unos 12 minutos (de 19:19 a 19:31 UTC aprox.).
+Ejecutor: 147 s. Sesión: 7 minutos (de 19:19:41 a 19:26:11 UTC, medidos con date).
 
 ## 15. Problemas encontrados y soluciones
 
