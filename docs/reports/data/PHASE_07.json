@@ -1,0 +1,44 @@
+{
+  "phase": 7,
+  "title": "Evaluación de la integración Godot MCP",
+  "objective": "Evaluar e integrar una capacidad MCP reutilizable y opt-in para proyectos Godot si supera la revisión de seguridad.",
+  "executive_summary": [
+    "Integración detenida por el resultado de la auditoría. Ningún servidor quedó aprobado ni activado.",
+    "La instalación de Steam ejecutó correctamente una escena 2D temporal con un nodo hijo y GDScript mediante Godot headless."
+  ],
+  "initial_state": ["Rama feat/godot-mcp-integration en el mismo commit que origin/main. Godot instalado por Steam."],
+  "final_state": ["Evaluación de cuatro candidatos y plan de reanudación en docs/GODOT_MCP_REVIEW.md. Cambios limitados a documentación."],
+  "components": ["Godot de Steam, lockfiles de dos candidatos Node.js y generador determinista de informes del Hub."],
+  "files": {
+    "created": ["docs/GODOT_MCP_REVIEW.md", "docs/reports/data/PHASE_07.json", "docs/reports/PHASE_07_REPORT.md"],
+    "modified": ["docs/CHANGELOG.md", "docs/WORK_LOG.md", "docs/reports/LATEST_REPORT.md"]
+  },
+  "versions": ["Godot 4.7.2.stable.steam.ed1daf0bf", "Node.js 24.20.0, npm 11.19.0"],
+  "commands": [
+    {"cmd": "git ls-remote origin refs/heads/main", "result": "La base remota coincide con la rama local usando OpenSSL."},
+    {"cmd": "npm ci --ignore-scripts --no-audit --no-fund", "result": "Dependencias instaladas en copias temporales. Código 0 en ambos candidatos."},
+    {"cmd": "npm audit --omit=dev --audit-level=high", "result": "Sods2, código 1. Cinco moderados, tres altos y un crítico."},
+    {"cmd": "npm audit --audit-level=high", "result": "Fulviuus, código 1. Tres moderados, cinco altos y un crítico."}
+  ],
+  "tests": [
+    {"name": "Validación estructural del Hub", "status": "passed", "evidence": "hub.py validate. La comprobación de hashes externos y del registro de hooks ECC quedó omitida por submódulos sin inicializar."},
+    {"name": "Regresión del Hub", "status": "passed", "evidence": "python -m unittest discover -s tests: 154 pruebas, código 0."},
+    {"name": "Escena 2D, nodo y script headless", "status": "passed", "evidence": "Código 0 y marcador PHASE7_HEADLESS_OK. Advertencia del almacén de certificados de Windows."},
+    {"name": "Auditoría de dependencias", "status": "failed", "evidence": "Los dos lockfiles Node.js tienen avisos altos y críticos."},
+    {"name": "Prueba real por MCP", "status": "pending", "evidence": "Suspendida antes de iniciar los servidores por el resultado de seguridad."}
+  ],
+  "evidence": ["El detalle por commit, licencia, plataforma y dependencia está en [la evaluación](../GODOT_MCP_REVIEW.md)."],
+  "risks": ["Dependencias fijadas con avisos de alta y crítica severidad. La explotabilidad por un servidor limitado a stdio no se verificó."],
+  "decisions": [{"decision": "Detener la integración", "why": "La revisión encontró bloqueos de seguridad y ninguno de los cuatro candidatos reúne todas las condiciones."}],
+  "problems": [
+    {"problem": "Context7 no estaba disponible en la sesión", "solution": "Se consultaron los árboles de los repositorios de origen y el registro npm."},
+    {"problem": "Git local no puede escribir .git/index.lock y GitHub CLI informó credencial inválida", "solution": "El informe queda en la rama de trabajo para su publicación documental como borrador desde una sesión con permisos."}
+  ],
+  "pending": [
+    "Aprobar y fijar una revisión segura, probar edición real por MCP y validar el resultado headless.",
+    "Implementar registro, activación y configuración Claude/Codex sin duplicidades, herencia por install/bootstrap/update y diagnóstico doctor.",
+    "Completar instrucciones operativas y preparar el PR funcional independiente hacia main."
+  ],
+  "github": {"prs": ["PR funcional pendiente por el bloqueo de seguridad. El borrador documental queda preparado para publicar."]},
+  "next_phase": "Reevaluar una revisión con dependencias corregidas antes de activar Godot MCP. Consumo de la sesión principal no medido. Sin ejecutores."
+}

@@ -1,5 +1,9 @@
 # Changelog del hub
 
+## Unreleased — fase 7 (2026-11-28)
+
+- Se documentó la evaluación de Godot MCP y el bloqueo de seguridad. La activación de esta capacidad queda pendiente.
+
 ## Unreleased — corrección del lanzador (2026-11-28)
 - `launch` valida el hub central con `hub.validate` en lugar de exigir `.agent-hub/manifest.json`; los proyectos instalados mantienen la validación del manifiesto. Si `start-phase` falla, no se inicia Claude.
 
