@@ -206,3 +206,11 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
   - `python -m unittest discover -s tests` → Ran 154 tests, OK.
   - `python scripts/hub.py validate` → PASS.
 - **Ejecución:** orchestrator (self), cambio de pocas líneas; ejecutores: ninguno (0 tokens). Riesgo bajo-medio (lanzador; sin cambios en hooks ni en la política): verificación por diff y pruebas focalizadas.
+
+### 2026-11-28 — Fase 8 — Pixel art
+
+El perfil opt-in `godot-pixel-art` apunta a `tools/pixel-art/` y mantiene la instalación manual por proyecto. Se agregaron la CLI de Pillow fijado, las fuentes textuales de una criatura original, dos PNG y una prueba de carga en Godot. Se verificó el ZIP oficial de LibreSprite 1.3 por SHA-256 y se extrajo en un directorio ignorado. La exportación falló con código 1 y el flujo continuó con Pillow.
+
+Pasaron la generación, la validación positiva y negativa, la carga en Godot headless y 21 pruebas del Hub e informes. `hub.py validate` pasó con la verificación de submódulos externos omitida. El editor se ejecutó desde una copia autocontenida. El ZIP, el entorno Python y los archivos importados quedaron fuera del árbol versionable. El informe de fase detalla los avisos y los límites de las comprobaciones.
+
+Para repetir o revertir el flujo local, seguir `tools/pixel-art/README.md`. El mantenimiento del perfil y las dependencias queda a cargo del Hub.

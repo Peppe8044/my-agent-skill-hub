@@ -1,0 +1,155 @@
+{
+  "phase": 8,
+  "title": "Pixel art toolchain",
+  "objective": "Generar, editar, validar e importar sprites PNG en Godot mediante herramientas locales reutilizables.",
+  "executive_summary": [
+    "Perfil opt-in del Hub con CLI Python, demo original y guía para Claude Code y Codex.",
+    "Godot headless importó dos texturas y cargó un sprite RGBA de 32×32 y cuatro celdas de 32×32 desde una tira RGBA de 128×32.",
+    "LibreSprite 1.3 quedó aislado y su exportación por lotes falló. Pillow completó el flujo.",
+    "Consumo sin caché del agente principal y costo del runtime no medidos. Sin ejecutores."
+  ],
+  "initial_state": [
+    "Pillow 11.3.0 presente en Python base. LibreSprite y Aseprite ausentes del PATH y de la biblioteca Steam indicada.",
+    "Godot Steam existente."
+  ],
+  "final_state": [
+    "CLI local con Pillow 13.0.0, fuentes editables y PNG listos para importar.",
+    "ZIP oficial de LibreSprite extraído en workspaces/pixel-art. Sin instalaciones ni configuración global."
+  ],
+  "components": [
+    "CLI doctor, render, pack y validate.",
+    "Demo Godot con ResourceLoader, CompressedTexture2D, AtlasTexture y SpriteFrames.",
+    "Perfil godot-pixel-art en stacks/catalog.json."
+  ],
+  "files": {
+    "created": [
+      "tools/pixel-art/demo/check_import.gd",
+      "tools/pixel-art/demo/creature-sheet.png",
+      "tools/pixel-art/demo/creature.png",
+      "tools/pixel-art/demo/frames/00.txt",
+      "tools/pixel-art/demo/frames/01.txt",
+      "tools/pixel-art/demo/frames/02.txt",
+      "tools/pixel-art/demo/frames/03.txt",
+      "tools/pixel-art/demo/palette.json",
+      "tools/pixel-art/demo/project.godot",
+      "tools/pixel-art/PROJECT_BRIEF.md",
+      "tools/pixel-art/README.md",
+      "tools/pixel-art/requirements.txt",
+      "tools/pixel-art/sprites.py",
+      "tools/pixel-art/STACK_DECISION.md",
+      "tools/pixel-art/TASK_PLAN.md",
+      "docs/reports/data/PHASE_08.json",
+      "docs/reports/PHASE_08_REPORT.md"
+    ],
+    "modified": [
+      "stacks/catalog.json",
+      "docs/WORK_LOG.md",
+      "docs/CHANGELOG.md",
+      "docs/QUALITY_REPORT.md",
+      "docs/reports/LATEST_REPORT.md"
+    ]
+  },
+  "versions": [
+    "CPython 3.13.15, Pillow 13.0.0 (MIT-CMU).",
+    "LibreSprite 1.3, ZIP oficial Windows x86-64, GPL v2.",
+    "Godot 4.7.2.stable.steam.ed1daf0bf."
+  ],
+  "commands": [
+    {
+      "cmd": "uv pip install --python <venv> --only-binary :all: Pillow==13.0.0",
+      "result": "Dependencia instalada localmente desde PyPI."
+    },
+    {
+      "cmd": "libresprite -b --version / --help / --save-as",
+      "result": "Versión y ayuda visibles. Exportación sin archivo."
+    },
+    {
+      "cmd": "sprites.py doctor / render / pack / validate",
+      "result": "Detectó Pillow 13.0.0 y verificó ambos PNG."
+    },
+    {
+      "cmd": "godot --headless --path <demo> --import",
+      "result": "Código 0. Dos CTEX generados."
+    },
+    {
+      "cmd": "godot --headless --path <demo> --script res://check_import.gd",
+      "result": "Código 0 y PIXEL_ART_OK."
+    },
+    {
+      "cmd": "python -m unittest tests.test_hub tests.test_phase_report",
+      "result": "21 tests OK."
+    },
+    {
+      "cmd": "python -m py_compile tools/pixel-art/sprites.py; git diff --check; python scripts/hub.py validate",
+      "result": "Pasaron. Verificación de submódulos externos omitida por ausencia."
+    },
+    {
+      "cmd": "python scripts/hub.py recommend --input <cli-project.json>",
+      "result": "Perfil godot-pixel-art visible para proyectos CLI."
+    }
+  ],
+  "tests": [
+    {
+      "name": "PNG y regeneración",
+      "status": "passed",
+      "evidence": "Dimensiones y alfa correctos, cuatro celdas distintas, sprite reproducido byte a byte."
+    },
+    {
+      "name": "Entradas inválidas",
+      "status": "passed",
+      "evidence": "Rechazó RGB, RGBA opaco, celda vacía, tamaño incorrecto y datos que no eran PNG."
+    },
+    {
+      "name": "Godot headless",
+      "status": "passed",
+      "evidence": "Dos texturas importadas y cargadas con tamaños correctos, alfa y cuatro regiones. PIXEL_ART_OK."
+    },
+    {
+      "name": "Exportación LibreSprite",
+      "status": "failed",
+      "evidence": "Código 1 sin diagnóstico ni archivo incluso con SDL dummy."
+    }
+  ],
+  "evidence": [
+    "Los PNG y las cuadrículas originales están en tools/pixel-art/demo/.",
+    "El SHA-256 del ZIP coincide con el publicado por la API oficial de GitHub. Valor y enlaces en la guía."
+  ],
+  "risks": [
+    "El CLI procesa archivos locales explícitos y limita cada lado a 4096 píxeles. La demo no usa arte de terceros.",
+    "No se ejecutaron la suite completa ni un escáner externo de dependencias."
+  ],
+  "decisions": [
+    {
+      "decision": "Pillow como flujo probado",
+      "why": "Una dependencia Python fijada, edición textual y regeneración determinista."
+    },
+    {
+      "decision": "Perfil de catálogo opt-in",
+      "why": "El flujo se activa por proyecto y no cambia el instalador."
+    }
+  ],
+  "duration": "No medida.",
+  "problems": [
+    {
+      "problem": "LibreSprite termina la exportación con código 1",
+      "solution": "Generación, edición textual y validación mediante Pillow."
+    },
+    {
+      "problem": "Godot requiere separar el proyecto del editor autocontenido",
+      "solution": "Subdirectorios separados bajo workspaces. Persistieron diagnósticos de certificados y user://, con importación y carga verificadas."
+    }
+  ],
+  "pending": [
+    "Exportación batch de LibreSprite en este entorno. El flujo Pillow es utilizable."
+  ],
+  "authorizations": [
+    "Publicación o fusión quedan a cargo del mantenedor."
+  ],
+  "github": {
+    "links": [
+      "https://github.com/LibreSprite/LibreSprite/releases/tag/v1.3",
+      "https://pypi.org/project/pillow/13.0.0/"
+    ]
+  },
+  "next_phase": "Reutilizar el flujo local cuando un proyecto Godot solicite recursos pixel art."
+}
