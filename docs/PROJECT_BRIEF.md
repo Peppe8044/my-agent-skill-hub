@@ -7,3 +7,11 @@ Conservar límites históricos y controles de seguridad. El objetivo de 5.000 to
 ## Fase 10.4
 
 Usuarios del hub requieren perfiles por sesión, predeterminado minimal, herencia de instalación y preservación de configuración personalizada. Aceptación mediante inventario estático de ambos clientes, prueba aislada de Codex CLI y gates del repositorio. Sin subagentes, sesiones interactivas, servicios, cambios globales ni publicación.
+
+## Fase 10.5.0
+
+El mantenedor debe poder ejecutar un piloto aislado sobre PR 11. Se acepta con ambos brazos reproducibles, perfil minimal comprobado y rúbrica de cinco casos. Meta experimental del 50 % de entrada no cacheada más salida. Sin sesiones durante la preparación ni servicios externos.
+
+## Fase 10.5.3
+
+El mantenedor ejecuta un solo par A/B desde un entorno desechable con datos sinteticos y autenticacion ChatGPT existente. Aceptacion mediante sesiones efimeras, mismo modelo low, evidencia de escritura y TCP en cada exec, rubrica clamp y comparacion JSON y Markdown. La lectura externa observada obliga a proteger el almacen de autenticacion y a excluir datos personales y laborales del entorno de las herramientas.

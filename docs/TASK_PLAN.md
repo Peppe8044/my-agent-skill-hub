@@ -7,3 +7,13 @@
 ## Fase 10.4
 
 Reusar Python y los launchers del hub. Separar perfil MCP del paquete instalado, filtrar por sesión y conservar archivos personalizados. Revisar diferencias de cliente, validar con fixtures aislados y registrar métricas disponibles. Riesgos principales: configuraciones heredadas y conectores fuera del control de MCP.
+
+## Fase 10.5.0
+
+Congelar commits y fixture clamp, verificar el launcher y los contadores con eventos sintéticos, y entregar el bloque al mantenedor. La medición se ejecutará fuera del sandbox con inferencia en loopback. Controlar caché, orden y paridad de calidad.
+
+## Fase 10.5.3
+
+1. Registrar la evidencia del mantenedor sin repetir la prueba de codex sandbox.
+2. Reutilizar los commits, el launcher B y la rubrica existentes. Exigir evidencia de la herramienta real y conservar resultados sanitizados.
+3. Validar sintaxis y eventos sinteticos, renderizar el reporte y entregar el comando. El mantenedor ejecuta la inferencia.

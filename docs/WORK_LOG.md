@@ -254,3 +254,15 @@ PR 11, base 6cebdb3. Objetivo: reducir definiciones iniciales y preservar config
 Codex CLI 0.172.0 con CODEX_HOME temporal: tres servidores configurados habilitados antes, cero en minimal. GitHub deduplicado y Apps/plugins desactivados por opciones de sesión. Claude comprobado con llamadas simuladas. El alcance se limitó a selección y configuración por falta de telemetría en tiempo real. No se midieron herramientas activas ni tokens del turno. No hubo ejecutores.
 
 Suite completa: 168 pruebas. Validate pasó con submódulos sin inicializar. Reporte, comandos y límites en reports/PHASE_10_4_REPORT.md. Pendiente para verificación autorizada por el mantenedor: sesión real por cliente y recuento de herramientas/contexto.
+
+## 2026-11-29 · Piloto A/B 10.5.0
+
+PR 11. Se preparó docs/reports/PHASE_10_5_PILOTO.md con árboles y hogares separados, rúbrica clamp y comparación JSON/Markdown. Se comprobó la sintaxis, deduplicación y aritmética con eventos sintéticos, la rúbrica con fixture correcto e incorrecto y el preflight real de minimal mediante sustitución de la llamada final. Sin sesiones, acceso externo ni cambios al launcher. El mantenedor ejecutará el par con inferencia local. Caché y ahorro sin medir.
+
+## 2026-11-29 (America/Santiago) - Fase 10.5.3
+
+- Registrada la evidencia del mantenedor sobre codex sandbox :workspace, incluida la lectura externa permitida. Alcance limitado al proceso hijo y casos probados.
+- Actualizado docs/reports/PHASE_10_5_PILOTO.md con un solo par AB. Se exige evidencia de la sonda en la herramienta de terminal de cada exec. A y B solicitan la misma politica. El launcher de B conserva sus controles propios. El modelo se elige al ejecutar.
+- Verificacion local sin inferencia. Compilacion del Python, parseo de PowerShell y casos JSONL sinteticos aprobados. Se comprobaron sonda presente, ausente, comando distinto, escritura externa, MCP observado, lanzamiento sin resultado y contadores. Se revisaron las rutas versionadas de configuracion Codex y los enlaces de ambos commits.
+- Limites. La sonda consume tokens en ambos brazos y cubre un destino TCP y una ruta externa. La politica de aprobacion y de integraciones se solicita por argumentos y se observa en eventos. El inventario efectivo completo queda sin medir. La rubrica sigue requiriendo confinamiento externo.
+- Siguiente paso a cargo del mantenedor. Ejecutar el bloque en el entorno aislado. Consumo principal sin medir, sin ejecutores. Comparaciones y datos efectivos pendientes.

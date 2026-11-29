@@ -1,7 +1,7 @@
-# Fase 10.4 ? Optimización MCP
+# Fase 10.5 ? Fase 10.5.3 - Piloto real preparado
 
-- Seis perfiles heredables con minimal como predeterminado.
-- Codex CLI aislado: 3 servidores habilitados antes y 0 en minimal. Claude: 2 declaraciones del instalador anterior frente a 0 en la configuración temporal minimal.
-- 168 pruebas aprobadas. Herramientas efectivas, contexto de definiciones y consumo del turno no medidos.
+- El mantenedor verifico escritura interna, denegacion de escritura externa y bloqueo TCP de la herramienta con codex sandbox. La lectura externa estuvo permitida.
+- El procedimiento definitivo comprueba escritura y TCP con una sonda dentro de cada codex exec. Queda pendiente ejecutarlo en el entorno sintetico aislado del mantenedor.
+- Inferencia, calidad, consumo y archivos de comparacion pendientes. [Procedimiento ejecutable](PHASE_10_5_PILOTO.md).
 
-[Reporte completo](PHASE_10_4_REPORT.md)
+[Reporte completo](PHASE_10_5_REPORT.md)
