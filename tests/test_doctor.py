@@ -34,6 +34,15 @@ def status(checks, name):
 
 
 class DoctorTests(unittest.TestCase):
+    def test_codex_only_skips_claude_and_standalone_requires_file(self):
+        runner = Recorder()
+        checks = doctor.doctor(hub.ROOT, lambda notes: [], runner=runner, environ={},
+                               which=lambda name: None, http_get=lambda url, timeout: "{}",
+                               godot_finder=lambda: (None, "not found"), platform="win32",
+                               codex_only=True, standalone_github=True)
+        self.assertNotIn("claude", [call[0] for call in runner.calls])
+        self.assertEqual("FAIL", status(checks, "codex-github"))
+
     def test_docker_down_warns_and_gh_output_hidden(self):
         runner = Recorder()
         checks = run(runner)

@@ -238,6 +238,36 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
 - **Consumo tras el ejecutor:** `budget status` → 191 812 ponderados tras SubagentStop, idéntico a usage_tracker. Ejecutor: 15 herramientas, 147 s, harness 81 461 sin ponderar. Orquestador: 160 935 ponderados (medición parcial).
 - **Revisión de seguridad:** bloqueada; la fase 5.1 superó el presupuesto (191 812 frente a 50 000). PR #6 sin fusionar. Reporte: `docs/reports/PHASE_05_1_REPORT.md`.
 
-## 2026-11-28 ? Fase 6.2
+## Fase 6 · 2026-11-28 · Codex CLI
 
-Se corrigieron dos fixtures de presupuesto para usar registros de asistente y se limit? la parada de Agent Memory al flujo Compose aislado. La exportaci?n del PR #6 pas? 175 pruebas en Windows. El motor real arranc? y el proceso ajeno sobrevivi? al intento de stop. La parada viva y la CI de la rama quedan pendientes. El sandbox deneg? leer la identidad CIM. El consumo de la sesi?n principal no se midi?. No hubo ejecutores ni consumo de Claude. [Evidencia de seguridad](SECURITY_REVIEW.md)
+- Se incluyó el TOML de proyecto en la instalación gestionada por manifiesto. Se reutilizaron las skills existentes y se documentó el contrato de traspaso con `codex exec`. Cambios localizados en `.codex/config.toml`, `AGENTS.md`, el instalador, el generador de reportes, sus pruebas y la guía de Codex.
+- Decisión: solo lectura como valor inicial, edición explícita en el workspace y límites nativos de agentes. Revisión de seguridad: sin nuevos comandos MCP, credenciales, cambios de confianza global ni hooks de Codex. Un TOML personalizado permanece en destino y la propuesta se revisa en `.agent-hub/incoming/`.
+- Evidencia: 36 pruebas focalizadas, validador del hub, compilación de los archivos Python tocados, descubrimiento de 45 skills mediante el servidor local y un turno autenticado de solo lectura. Los 13 fallos de aserción de la suite de presupuesto heredada se reprodujeron sobre `dd252ab`.
+- El PR #7 se abrió sobre la rama del PR #6. El mantenedor conserva el control de la revisión y de cualquier conexión MCP. [PR #7](https://github.com/Peppe8044/my-agent-skill-hub/pull/7) · [Reporte de fase](reports/PHASE_06_CODEX_REPORT.md).
+
+## 2026-11-28 · Fase 6.1
+
+- Revisada la CI del PR #7 en Ubuntu y reproducidos los 13 fallos en Windows. Los datos de prueba carecían de `type: assistant`. Se alinearon con el formato de transcripción del controlador y se mantuvieron sus aserciones y límites.
+- El instalador usa `templates/codex/config.toml` en los cuatro flujos. Las pruebas cubren instalación, creación, bootstrap, actualización de TOML gestionado y conservación byte a byte del personalizado. La guía documenta configuración MCP y el traspaso futuro de solo lectura.
+- Pasaron 182 pruebas en Windows, la validación del hub, la compilación de los archivos modificados y `git diff --check`. GitHub y ClickUp respondieron a consultas de lectura en los conectores de sesión. La CLI nativa no pudo localizar `CODEX_HOME`.
+- La escritura sobre `.codex/config.toml` y el índice Git fue denegada. La red bloqueó el push. Restan sincronizar el TOML del hub, publicar y comprobar la CI del nuevo SHA. Para rollback en un destino, recupera el TOML anterior desde el respaldo del instalador.
+## 2026-11-28 · Fase 6.2
+
+Se preparó el parche sobre `dd252ab` con los fixtures del presupuesto, la protección de parada de Agent Memory y la configuración optativa de memoria. El PR #7 recibe además el TOML de integraciones nativas desde el instalador. El app-server detectó los tres registros del proyecto y la llamada nativa de Context7 falló durante el handshake. La misma lectura directa por MCP HTTP funcionó. GitHub y ClickUp devolvieron 401 sin credenciales.
+
+Windows completó 175 pruebas en la exportación del PR #6 y 178 en el árbol del PR #7. El motor temporal arrancó en loopback. El proceso ajeno siguió vivo después del intento de parada. CIM denegó la identificación del Compose real, por lo que su parada preservó estado. Tras la limpieza controlada quedaron los puertos libres y el estado `stopped`. No hubo ejecutores ni consumo de Claude. El uso de tokens de la sesión principal no se midió. La siguiente acción del mantenedor es publicar los cambios, verificar CI y completar el ciclo vivo y las lecturas nativas. [Reporte de fase](reports/PHASE_06_2_REPORT.md)
+# Fase 6.3 · 2026-11-28
+
+Se incorporó el lanzador de Codex, se deshabilitó por defecto el MCP independiente de GitHub en instalaciones y se documentó el opt-in con DPAPI en [MCP_SETUP.md](MCP_SETUP.md). El diagnóstico puede ejecutarse sin Claude y comprueba la presencia de la credencial solo por metadatos. Los tres conflictos del PR #7 se resolvieron en un clon temporal que conserva el contexto de las dos ramas. Se mantuvieron los parches locales y el submódulo.
+
+La fase reutilizó la evidencia de conectividad aprobada. Pasaron 53 pruebas focalizadas, el validador, la compilación de Python y el control de diferencias. CIM sigue denegado y el apagado del motor vivo queda pendiente. La secuencia de fusión se documenta en el [reporte de fase](reports/PHASE_06_3_REPORT.md). Sesión principal sin medición de tokens y sin ejecutores.
+
+CI del PR #6 verificada en `e6a9471`. El push de Git falló por autenticación y `codex_apps` requiere una aprobación no disponible para escribir. Se entrega `docs/patches/phase-6.3-pr7.bundle` para publicar el candidato y verificar la CI del PR #7.
+
+## Fase 6.4 — 2026-11-28
+
+Desde el clon limpio en `c469c9a`, se verificaron el gitlink, la referencia local de seguimiento y la ascendencia de `e6a9471`. Se consultó únicamente código fijado del proveedor en GitHub. `SECURITY_REVIEW.md` registra la evidencia de identidad, parada, aislamiento y entorno. `EXCEPTIONS.md` conserva el bloqueo de la revisión independiente. `CODEX_RECOVERY.md` recoge la recuperación observada y la reconciliación en clon paralelo. Se actualizaron el brief, el plan y los reportes de fase.
+
+`python scripts/hub.py validate` pasó, con verificaciones de registros externos omitidas por falta de inicialización de submódulos. `git diff --check` pasó. El reporte 6.4 coincide con su JSON y `LATEST_REPORT.md` con el reporte generado. Se reutilizaron las 181 pruebas generales, las 16 focalizadas, CI de ambos PR y la parada Windows aportados por el mantenedor. Consumo de la sesión principal no medido. Cero ejecutores.
+
+El mantenedor conserva el original intacto. La reconciliación queda preparada como procedimiento. La preparación de la fusión queda pendiente de corregir y verificar los hallazgos de parada y obtener revisión independiente.

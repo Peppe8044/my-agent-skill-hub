@@ -220,10 +220,18 @@ def phase_label(phase, sep="_"):
 def find_reports(directory):
     found = {}
     for path in Path(directory).glob("PHASE_*_REPORT.md"):
-        match = re.fullmatch(r"PHASE_(\d+)(?:_(\d+))?_REPORT\.md", path.name)
+        match = re.fullmatch(r"PHASE_(\d+)(?:_(\d+))?(?:_[A-Z][A-Z0-9]*)?_REPORT\.md", path.name)
         if match:
-            found[(int(match.group(1)), int(match.group(2) or 0))] = path
+            key = (int(match.group(1)), int(match.group(2) or 0), path.name)
+            found[key] = path
     return found
+
+
+def report_name(data, data_path):
+    prefix = f"PHASE_{phase_label(data['phase'])}"
+    if re.fullmatch(re.escape(prefix) + r"_[A-Z][A-Z0-9]*", data_path.stem):
+        return f"{data_path.stem}_REPORT.md"
+    return f"{prefix}_REPORT.md"
 
 
 def lf(text):
@@ -240,8 +248,9 @@ def load(path):
 
 def cmd_render(args):
     data_path = Path(args.data)
-    text = render(load(data_path), args.usage_dir, args.repo)
-    out = Path(args.out) if args.out else data_path.parent.parent / f"PHASE_{phase_label(load(data_path)['phase'])}_REPORT.md"
+    data = load(data_path)
+    text = render(data, args.usage_dir, args.repo)
+    out = Path(args.out) if args.out else data_path.parent.parent / report_name(data, data_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(text.encode("utf-8"))
     print(f"Escrito {out}")
@@ -270,7 +279,7 @@ def cmd_check(args):
         except PrivacyError as exc:
             problems += [f"{data_path.name}: {f}" for f in exc.findings]
             continue
-        report = directory / f"PHASE_{phase_label(data['phase'])}_REPORT.md"
+        report = directory / report_name(data, data_path)
         if not report.exists():
             problems.append(f"falta {report.name}")
         elif lf(report.read_bytes().decode("utf-8")) != text:  # autocrlf checkouts use CRLF

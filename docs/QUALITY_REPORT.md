@@ -1,5 +1,12 @@
 # QUALITY_REPORT — my-agent-skill-hub
 
+## Fase 6 — Codex CLI (Windows)
+
+- 36 pruebas focalizadas correctas. Cubren instalación idempotente, perfil core, bootstrap, preservación del TOML local en update y generación de reportes con sufijo.
+- `hub.py validate` y compilación de los módulos y pruebas modificados correctos. La CLI verificó la capa de proyecto activa, 45 skills y un turno autenticado.
+- La suite ampliada presentó 13 fallos de aserción del presupuesto de Claude. La misma suite de herencia reprodujo los 13 fallos sobre `dd252ab`.
+- El TOML aporta un valor inicial de solo lectura. La CLI sigue aplicando sus decisiones de confianza. Los MCP, el traspaso desde Claude y los comandos interactivos quedan fuera de la prueba funcional.
+
 ## Fase 4 — ECC selectivo, hooks, presupuesto de tokens e informes (rama `feat/ecc-hooks-integration`)
 
 - **Pruebas:**
@@ -123,3 +130,16 @@
   - GitHub Actions: pendiente; se comprueba tras el push.
 - **Estado:** APROBADO para revisión. La fusión está BLOQUEADA hasta que el owner la autorice y la CI pase en verde.
 - **Revisor / fecha:** orquestador Opus (claude-opus-5-5), 2026-11-28. Ejecutores: claude-sonnet-5-5 (código y documentación) y claude-haiku-5-5 (entorno).
+
+## Fase 6.1 · Codex
+
+- `python -m unittest discover -s tests` salió con código 0 en Windows (182 pruebas). La suite verifica la denegación de delegaciones agotadas y la reconciliación del TOML.
+- `python scripts/hub.py validate`, `python -m compileall -q` sobre los archivos Python modificados y `git diff --check` pasaron.
+- Revisión de seguridad. La red se habilita en el sandbox workspace-write de los proyectos de confianza. Los permisos externos siguen bajo control del runtime. Los ejemplos MCP remiten a autenticación local mediante OAuth o una variable de entorno.
+- Validación del PR #7 pendiente de publicación. Validación nativa MCP bloqueada por la falta de un directorio de configuración resoluble en la sesión.
+## Fase 6.2
+
+- `python -m unittest discover -s tests` pasó en Windows con 178 pruebas en el árbol del PR #7 y 175 en la exportación del PR #6.
+- `python scripts/hub.py validate`, `python -m compileall -q scripts tests` y `git diff --check` pasaron en el workspace. La validación de la exportación pasó con omisiones explícitas para gitlinks y submódulos.
+- Se verificaron el arranque real, loopback, estado saludable y la supervivencia de un proceso ajeno. El stop del motor vivo quedó bloqueado por CIM. Referencias y evidencia en [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+- Context7 respondió directamente por MCP HTTP. La lectura nativa de Codex quedó bloqueada en el handshake. GitHub y ClickUp requieren credenciales nativas. CI de los nuevos cambios pendiente de publicación.

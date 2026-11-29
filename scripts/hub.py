@@ -35,6 +35,8 @@ REQUIRED = (
     ".claude/hooks/model_guard.py",
     "docs/GOVERNANCE.md", "docs/WORK_LOG.md", "docs/CHANGELOG.md",
     "docs/EXCEPTIONS.md", "docs/ARCHITECTURE.md",
+    "templates/codex/config.toml",
+    "scripts/launch_codex.py",
     "templates/project/PROJECT_BRIEF.md",
     "templates/project/STACK_DECISION.md",
     "templates/project/WORK_LOG.md",
@@ -430,6 +432,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     diag = sub.add_parser("doctor")
     diag.add_argument("--json", action="store_true")
+    diag.add_argument("--codex-only", action="store_true")
+    diag.add_argument("--standalone-github", action="store_true")
     sub.add_parser("validate")
     sub.add_parser("sync")
     boot = sub.add_parser("bootstrap")
@@ -476,7 +480,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.cmd == "doctor":
-            checks = doctor_mod.doctor(ROOT, lambda notes: validate(ROOT, notes))
+            checks = doctor_mod.doctor(ROOT, lambda notes: validate(ROOT, notes),
+                                       codex_only=args.codex_only,
+                                       standalone_github=args.standalone_github)
             if args.json:
                 print(json.dumps(checks, indent=2))
             else:

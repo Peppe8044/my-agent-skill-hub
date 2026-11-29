@@ -1,10 +1,12 @@
 import tempfile
 import unittest
+
 from pathlib import Path
 from unittest.mock import patch
 
 from scripts import hub
 from scripts.bootstrap import bootstrap, launch, verify_project
+from scripts.project_install import codex_config
 from tests.support import Isolated
 
 
@@ -18,6 +20,10 @@ class BootstrapTests(Isolated, unittest.TestCase):
             self.assertFalse(report["ready"])
             self.assertEqual([], report["pending_reconciliation"])
             self.assertTrue((target / ".agent-hub/bootstrap-report.json").exists())
+            self.assertEqual(
+                codex_config(hub.ROOT, "full"),
+                (target / ".codex/config.toml").read_bytes(),
+            )
             (target / ".claude/agents/orchestrator.md").write_text("changed")
             self.assertTrue(verify_project(target))
 

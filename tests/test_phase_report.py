@@ -129,6 +129,15 @@ class PhaseReportTests(unittest.TestCase):
         self.assertEqual(pr.main(["latest", "--dir", str(d)]), 0)
         self.assertIn("Copia de PHASE_04_1_REPORT.md", (d / "LATEST_REPORT.md").read_text(encoding="utf-8"))
 
+    def test_named_phase_renders_and_is_selected_as_latest(self):
+        data_path = self.write_data(sample(phase=6), name="PHASE_06_CODEX.json")
+        self.assertEqual(pr.main(["render", "--data", str(data_path), "--usage-dir", self.no_usage]), 0)
+        self.assertTrue((self.tmp / "PHASE_06_CODEX_REPORT.md").is_file())
+        self.assertEqual(pr.main(["latest", "--dir", str(self.tmp)]), 0)
+        self.assertIn("Copia de PHASE_06_CODEX_REPORT.md",
+                      (self.tmp / "LATEST_REPORT.md").read_text(encoding="utf-8"))
+        self.assertEqual(pr.main(["check", "--dir", str(self.tmp), "--usage-dir", self.no_usage]), 0)
+
     def test_check_detects_drift(self):
         d = self.tmp / "docs"
         self.write_data(sample(), folder="docs/data")

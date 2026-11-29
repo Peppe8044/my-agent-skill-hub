@@ -1,0 +1,48 @@
+{
+  "phase": "6.3",
+  "title": "Cierre de MCP en Codex y preparación de PR",
+  "objective": "Priorizar codex_apps para GitHub, conservar la alternativa DPAPI optativa y preparar la fusión ordenada con controles de seguridad.",
+  "executive_summary": [
+    "GitHub independiente queda deshabilitado por defecto. El lanzador lo activa explícitamente con un PAT DPAPI existente.",
+    "Se resolvieron tres conflictos entre los PR en un clon temporal. CI del PR #6 aprobada en e6a9471.",
+    "CIM sigue denegado en Windows. La prueba de parada real y la fusión quedan bloqueadas."
+  ],
+  "initial_state": ["PR #6 en e6a9471 con CI aprobada. PR #7 en 06b8d24 con conflictos contra la rama del #6."],
+  "final_state": ["Lanzador, guía, diagnóstico y resolución de conflictos preparados en docs/patches/phase-6.3-pr7.bundle. Publicación y CI del nuevo SHA pendientes."],
+  "components": ["Configuración Codex, instalador, lanzador DPAPI para Windows, doctor y documentación."],
+  "files": {
+    "created": ["scripts/launch_codex.py", "docs/MCP_SETUP.md", "tests/test_launch_codex.py"],
+    "modified": [".codex/config.toml", "scripts/project_install.py", "scripts/doctor.py", "scripts/hub.py", "tests/test_doctor.py", "tests/test_project_install.py", "docs/SECURITY_REVIEW.md"]
+  },
+  "versions": ["Windows, Python 3.13, Agent Memory fijado en 5c9e2e6."],
+  "commands": [
+    {"cmd": "python scripts/hub.py doctor --codex-only --standalone-github", "result": "Detectó Codex y el archivo DPAPI por metadatos. CIM no pudo identificar el proceso de prueba."},
+    {"cmd": "python -m unittest tests.test_launch_codex tests.test_doctor tests.test_project_install tests.test_memory tests.test_bootstrap tests.test_inheritance", "result": "53 pruebas exitosas, con credencial simulada en las pruebas del lanzador."},
+    {"cmd": "python scripts/hub.py validate; python -m compileall -q scripts tests; git diff --check", "result": "Estructura, sintaxis y diferencias validadas."},
+    {"cmd": "python scripts/hub.py report check", "result": "Detectó diferencias en ocho reportes históricos. Fase 6.3 y LATEST_REPORT sin diferencias reportadas."},
+    {"cmd": "Get-CimInstance Win32_Process (PID propio)", "result": "Acceso denegado. El proceso real requiere identidad CIM verificable."}
+  ],
+  "tests": [
+    {"name": "Conectividad MCP", "status": "passed", "evidence": "Evidencia anterior reutilizada. ClickUp confirmó autenticación; acceso al espacio personal sin verificar."},
+    {"name": "Parada real segura en Windows", "status": "pending", "evidence": "La comprobación previa de identidad CIM falló. No se inició otro motor en esta sesión."},
+    {"name": "CI de PR #6", "status": "passed", "evidence": "Validate agent hub, success en e6a9471."},
+    {"name": "CI del candidato PR #7", "status": "pending", "evidence": "Git no pudo autenticarse y la creación del árbol con codex_apps requiere aprobación no disponible en la sesión."}
+  ],
+  "evidence": ["Consumo de tokens de la sesión principal no medido. Cero ejecutores. Sin Claude ni APIs de pago."],
+  "risks": ["La parada real en Windows y la revisión independiente registrada en EXCEPTIONS.md bloquean ambas fusiones. El opt-in con el PAT real queda sin ejecutar para preservar la credencial."],
+  "decisions": [
+    {"decision": "Preferir codex_apps y mantener opt-in HTTP", "why": "La lectura requerida ya funciona en codex_apps. DPAPI queda limitado al lanzador explícito."},
+    {"decision": "Conservar el guard de Agent Memory", "why": "La identidad del proceso es requisito para que el proveedor pueda señalizar de forma segura."}
+  ],
+  "problems": [
+    {"problem": "CIM denegado y directorios .git y .codex del workspace protegidos", "solution": "Diagnóstico sin cambios de permisos y preparación del árbol de publicación en clon temporal."},
+    {"problem": "Push Git sin autenticación y escritura codex_apps pendiente de aprobación", "solution": "Publicar el bundle desde una sesión autenticada y comprobar CI en el SHA de la rama del PR #7."}
+  ],
+  "pending": ["Probar parada viva en Windows con identidad CIM disponible y los tres puertos liberados. Verificar los checks del SHA publicado antes de fusionar."],
+  "authorizations": ["Implementar y preparar la fusión. Mantener configuración de Claude, credencial DPAPI, submódulo, parches y sandbox."],
+  "github": {
+    "prs": ["#6 (base main)", "#7 (base rama del #6)"],
+    "links": ["https://github.com/Peppe8044/my-agent-skill-hub/pull/6", "https://github.com/Peppe8044/my-agent-skill-hub/pull/7"]
+  },
+  "next_phase": "Con la prueba real y CI aprobadas, fusionar #6, retargetear #7 a main, verificar CI contra la nueva base y fusionar #7. Para revertir el instalador, usar el respaldo gestionado del proyecto."
+}

@@ -1,12 +1,13 @@
 import json
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 from scripts import hub, model_policy as mp
-from scripts.bootstrap import bootstrap, verify_project
-from scripts.project_install import PolicyConflictError, install, norm_name, norm_url, parse_mcp_list
+from scripts.bootstrap import bootstrap, update, verify_project
+from scripts.project_install import PolicyConflictError, codex_config, digest, install, norm_name, norm_url, parse_mcp_list
 from tests.support import Isolated
 
 CLICKUP = {"type": "http", "url": "https://mcp.clickup.com/mcp"}
@@ -40,6 +41,15 @@ class InstallTests(Isolated, unittest.TestCase):
         self.assertTrue((self.p / ".agents/skills/token-budget/SKILL.md").is_file())
         self.assertTrue((self.p / ".claude/hooks/model_guard.py").is_file())
         self.assertEqual(["clickup", "github"], sorted(first["mcp"]["added"]))
+        config = tomllib.loads((self.p / ".codex/config.toml").read_text(encoding="utf-8"))
+        native = config["mcp_servers"]
+        self.assertEqual({"github", "clickup", "context7"}, set(native))
+        for name in ("github", "clickup"):
+            self.assertEqual(self.mcp()[name]["url"], native[name]["url"])
+        self.assertEqual("true", native["github"]["http_headers"]["X-MCP-Readonly"])
+        self.assertIs(False, native["github"]["enabled"])
+        self.assertTrue((self.p / ".agent-hub/bin/launch_codex.py").is_file())
+        self.assertEqual("GITHUB_PAT_TOKEN", native["github"]["bearer_token_env_var"])
         self.assertEqual("created", first["settings"])
         snapshot = tree(self.p)
         second = self.go()
@@ -53,6 +63,37 @@ class InstallTests(Isolated, unittest.TestCase):
         self.go(profile="core")
         self.assertTrue((self.p / ".claude/hooks/model_guard.py").is_file())
         self.assertFalse((self.p / ".mcp.json").exists())
+        config = tomllib.loads((self.p / ".codex/config.toml").read_text(encoding="utf-8"))
+        self.assertEqual("workspace-write", config["sandbox_mode"])
+        self.assertEqual("never", config["approval_policy"])
+        self.assertEqual({"max_threads": 1, "max_depth": 1}, config["agents"])
+        self.assertIs(config["sandbox_workspace_write"]["network_access"], True)
+
+    def test_update_replaces_managed_codex_defaults(self):
+        self.go()
+        path = self.p / ".codex/config.toml"
+        old = b'sandbox_mode = "read-only"\n'
+        path.write_bytes(old)
+        manifest_path = self.p / ".agent-hub/manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["files"][".codex/config.toml"] = digest(old)
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        report = update(hub.ROOT, self.p, home=self._home.name)
+        self.assertNotIn(".codex/config.toml", report["installation"]["conflicts"])
+        self.assertEqual(codex_config(hub.ROOT, "full"), path.read_bytes())
+
+    def test_update_preserves_existing_codex_config(self):
+        self.go()
+        config = self.p / ".codex/config.toml"
+        custom = b'sandbox_mode = "read-only"\n# project-owned settings\n'
+        config.write_bytes(custom)
+        report = update(hub.ROOT, self.p, home=self._home.name)
+        self.assertIn(".codex/config.toml", report["installation"]["conflicts"])
+        self.assertEqual(custom, config.read_bytes())
+        self.assertEqual(
+            codex_config(hub.ROOT, "full"),
+            (self.p / ".agent-hub/incoming/.codex/config.toml").read_bytes(),
+        )
 
     def test_preserves_existing_and_stages_incoming(self):
         (self.p / "CLAUDE.md").write_bytes(b"custom\r\nline")

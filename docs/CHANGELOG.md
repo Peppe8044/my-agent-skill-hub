@@ -1,5 +1,9 @@
 # Changelog del hub
 
+## Unreleased — fase 6 (2026-11-28)
+
+- Codex CLI carga una configuración de proyecto distribuida por `install`, `new`, `bootstrap` y `update`. El instalador conserva la configuración local y propone reconciliación cuando hay conflicto. La guía cubre skills, límites y traspasos entre runtimes. Los reportes de fase aceptan un sufijo descriptivo.
+
 ## Unreleased — fase 5 (2026-11-28)
 - Agent Memory por proyecto: `scripts/memory.py` y `hub.py memory start|stop|status|recover|configure --target <dir>`. Servicio local en 127.0.0.1, datos en `.agent-hub/memory/` (git-ignorado), sin APIs de pago, sin hooks de captura. `bootstrap`/`update` escriben config, entrada MCP `agentmemory` en `.mcp.json` y `.gitignore` de forma idempotente (no arrancan el servicio); `probe_memory` usa el puerto del proyecto. ADR-0006.
 
@@ -87,7 +91,17 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 
 - HUB-008: one-command bootstrap, local diagnostics and verified launcher.
 
+## Fase 6.1
+
+- El instalador entrega valores de autonomía de Codex para proyectos de confianza y conserva archivos TOML personalizados.
+- Las pruebas de herencia del presupuesto usan datos de transcripción válidos en Windows y en CI.
 ## Fase 6.2
 
-- Corregidos los fixtures de presupuesto.
-- Agent Memory agrega configuraci?n Codex bajo demanda y limita el apagado a una instancia Compose del proyecto.
+- Los proyectos de perfil `full` reciben GitHub, ClickUp y Context7 en la configuración nativa de Codex.
+- Agent Memory añade `memory configure-codex` y limita la parada a instancias Compose verificadas.
+- Los fixtures del presupuesto del PR #6 usan registros de asistente con el mismo tipo que el controlador.
+
+## Fase 6.3
+
+- Codex prioriza GitHub mediante `codex_apps`. El transporte independiente está deshabilitado por defecto y el lanzador permite activarlo explícitamente con el PAT DPAPI existente.
+- `hub doctor --codex-only` comprueba el lanzador y diagnostica el acceso CIM necesario para la parada segura en Windows.

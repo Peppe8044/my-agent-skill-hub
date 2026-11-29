@@ -1,0 +1,10 @@
+# Project defaults for trusted workspaces.
+sandbox_mode = "workspace-write"
+approval_policy = "never"
+
+[agents]
+max_threads = 1
+max_depth = 1
+
+[sandbox_workspace_write]
+network_access = true
