@@ -1,6 +1,6 @@
-# Fase 10.6 ? Herencia permanente
+# Fase 11.1 ? Orquestacion multimodelo
 
-- Los cuatro comandos pasaron la validacion sintetica. Se conservaron personalizaciones, presupuesto y continuidad. No se detectaron defectos de herencia.
-- Pasaron 168 pruebas. Configuracion de clientes verificada con archivos y simulaciones. Sesiones reales, MCP remoto y consumo sin medir. Piloto A/B suspendido.
+- Contrato local y simulador verificados sin inferencia.
+- Activacion bloqueada: el shell general abre rutas de ejecucion fuera del ledger.
 
-[Reporte completo](PHASE_10_6_REPORT.md)
+[Reporte completo](PHASE_11_1_REPORT.md)

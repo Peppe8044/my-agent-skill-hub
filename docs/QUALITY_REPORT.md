@@ -149,3 +149,16 @@ El filtrado opera por sesión. Los inventarios potencialmente sensibles de Codex
 ## Fase 10.6. Herencia permanente
 
 Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y controles de integridad, perfiles, personalizaciones e idempotencia. Ciclo instalado de reportes probado antes y despues de update. La suite ejercito hooks con eventos sinteticos. Alcance, comandos y limites en reports/PHASE_10_6_REPORT.md.
+
+## Fase 11.1 — Orquestacion multimodelo
+
+- Suite completa con `python -m unittest discover -s tests -v`: salida 0.
+- Contrato simulado: 5 pruebas. Cubren validacion, timeout, errores de
+  proceso y de turno, duplicados, reentrada, presupuesto insuficiente y
+  resultados incompletos.
+- `validate`, `report check`, `check-docs --base origin/main` y
+  `git diff --check`: salida 0. `validate` omitio hashes externos y ECC por
+  submodulos ausentes. `check-docs` compara commits hasta HEAD.
+- Bloqueado: admision obligatoria del lanzador, reserva compartida y verificacion
+  de autenticacion, perfil y sandbox en un traspaso real. Ver ADR 0008.
+- Cero invocaciones de Claude o Codex. Consumo de la sesion: no medido.

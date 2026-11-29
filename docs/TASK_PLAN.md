@@ -22,3 +22,10 @@ Congelar commits y fixture clamp, verificar el launcher y los contadores con eve
 ## Fase 10.6. Herencia permanente
 
 Completados la matriz de CLI, los hashes de archivos gestionados, la preservacion de personalizaciones y el ciclo de reportes instalado. Verificacion final con suite y validadores del Hub. Evidencia en reports/PHASE_10_6_REPORT.md.
+
+## Plan 11.1
+
+1. Revisar lanzadores, perfiles y hooks en PR 7 y HEAD.
+2. Validar contrato, fallos y telemetria con un ejecutor simulado.
+3. Detener el arranque real si no hay control obligatorio de procesos.
+4. Ejecutar gates locales y publicar la evidencia en el reporte de fase.

@@ -20,3 +20,10 @@ El mantenedor ejecuta un solo par A/B desde un entorno desechable con datos sint
 ## Fase 10.6. Herencia permanente
 
 Validar para mantenedores del Hub la herencia en proyectos sinteticos via install, new, bootstrap y update. Aceptacion por inventario, integridad, politica, perfiles, preservacion, idempotencia y continuidad. Alcance local, sin inferencia ni servicios nuevos.
+
+## Fase 11.1
+
+Opus coordina y Codex ejecuta revisiones de solo lectura. El mantenedor necesita un
+contrato verificable con alcance, aceptacion, presupuesto, timeout y evidencia.
+La aceptacion exige admision compartida y ausencia de rutas alternativas desde el
+shell. La fase usa procesos simulados y excluye inferencia y cambios globales.

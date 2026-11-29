@@ -115,3 +115,8 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 
 - Seis perfiles MCP por sesión, con minimal como predeterminado y herencia en install, new, bootstrap y update.
 - Launch admite Codex CLI y controla Apps y plugins aparte de los servidores MCP. Claude Code usa una lista explícita y su ajuste de conectores.
+
+## Fase 11.1
+
+- Contrato experimental y simulador local para el traspaso Opus–Codex.
+- Activacion del arranque controlado bloqueada por la frontera de shell.

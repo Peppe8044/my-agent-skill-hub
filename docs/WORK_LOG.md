@@ -271,3 +271,19 @@ PR 11. Se preparó docs/reports/PHASE_10_5_PILOTO.md con árboles y hogares sepa
 ## Fase 10.6. Herencia permanente
 
 2026-11-29 (America/Santiago). Validacion de herencia sobre a253a9d para el PR 11. Se cambiaron solo el brief, plan, ledger, registro de calidad y reportes por ausencia de defectos observados. Suite 168/168, validate y check-docs contra origin/main con salida 0. Los hooks recibieron eventos sinteticos. Sin medicion del consumo principal ni ejecutores. El mantenedor conserva el siguiente paso de revisar y confirmar los cambios, con el piloto A/B suspendido.
+
+## 2026-12-24 — Fase 11.1
+
+Objetivo: traspaso controlado desde Opus a Codex sobre f733200. Se revisaron el
+lanzador y guia de PR 7 y los perfiles y hooks de PR 11. Se mantuvo Python
+estandar. El ADR 0008 registra el conflicto de shell y las opciones de control.
+
+Se agregaron el contrato y simulador en `scripts/delegation_contract.py`,
+sus pruebas y la guia `docs/CODEX.md`. Se actualizaron brief, plan, changelog,
+calidad, seguridad y reportes. Las cinco pruebas enfocadas y la suite completa
+salieron 0, al igual que validate, report check, check-docs y diff check.
+La validacion externa y ECC quedo omitida por submodulos ausentes.
+
+El mantenedor debe decidir la frontera de ejecucion antes de activar el
+lanzador y conectar la reserva. Sin inferencia ni cambios en credenciales o
+configuracion global. Fase 11.2 sin iniciar.
