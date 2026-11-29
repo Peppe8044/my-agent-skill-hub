@@ -296,7 +296,7 @@ def _read_settings(path):
 
 
 def _script_name(h):
-    return Path(h["install_paths"][-1] if h["source"] == "own" else h["install_paths"][0]).name if h["install_paths"] else None
+    return Path(h["install_paths"][0]).name if h["install_paths"] else None
 
 
 def ecc_hook_files(hub_root, hook, registry_commit=None):
@@ -527,7 +527,7 @@ def _backup_toggle(target, settings_path, new_bytes):
 
 
 def _run_hook(hook, target, payload, project_dir=None):
-    script = Path(target) / hook["install_paths"][-1 if hook["source"] == "own" else 0]
+    script = Path(target) / hook["install_paths"][0]
     exe = sys.executable if hook["runtime"] == "python" else "node"
     import os
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project_dir or target))
@@ -574,7 +574,7 @@ def verify(hub_root, target, which=shutil.which):
             if h["id"] not in cases:
                 results[h["id"]] = {"status": "skipped: no synthetic payload defined"}
                 continue
-            script = target / h["install_paths"][-1 if h["source"] == "own" else 0]
+            script = target / h["install_paths"][0]
             if not script.is_file():
                 results[h["id"]] = {"status": "fail", "detail": "script missing in target"}
                 continue

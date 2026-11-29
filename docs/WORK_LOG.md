@@ -222,3 +222,9 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
 ## Checkpoint final ? 2026-11-29
 
 Se consolidaron las evidencias en una rama local separada. PR draft pendiente de autenticaci?n GitHub.
+
+## Fase 10.1.1 — CI del PR 11, 2026-11-29
+
+- Base `a9d1650b434e28992a90b7f917898b40e9fde91b`. `tests/test_external_install.py` copia el módulo obligatorio al Hub sintético. `scripts/hooks_manager.py` usa la primera ruta del registro para identificar y ejecutar el guard. El resultado 0/0 provenía de ejecutar el módulo de soporte. Se conservaron las aserciones y la política del guard.
+- `python -m unittest tests.test_external_install tests.test_hooks_manager` aprobó 30 pruebas. `python -m unittest discover -s tests` aprobó 159. `python scripts/hub.py validate` pasó con las comprobaciones externas omitidas por submódulos sin inicializar. `python scripts/hub.py report check` y `git diff --check` pasaron. El chequeo adicional `check-docs --base origin/main` quedó sin verificar porque falta esa referencia local.
+- Changelog e informe 10.1 actualizados con un addendum breve y copia regenerada en `LATEST_REPORT.md`. Consumo de sesión no medido. Pendiente que el mantenedor publique los cambios en la rama del PR.

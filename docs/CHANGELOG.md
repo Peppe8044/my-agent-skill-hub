@@ -2,6 +2,7 @@
 
 ## Unreleased — fase 10.1
 
+- `hub.py hooks verify` ejecuta el punto de entrada del guard aunque el hook incluya módulos de soporte.
 - Los hooks Claude usan un contador común de snapshots y conservan el estado al actualizarlo concurrentemente.
 - Los perfiles Claude precargan como máximo tres skills. Las demás siguen disponibles bajo demanda.
 

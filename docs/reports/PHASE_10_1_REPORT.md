@@ -10,6 +10,7 @@ Objetivo: Unificar el consumo observado por los hooks y limitar la precarga de p
 
 ## 2. Resumen ejecutivo
 
+- Fase 10.1.1 del PR 11. El fixture de instalación externa incluye token_usage.py y el verificador ejecuta model_guard.py como punto de entrada. Pasaron 30 pruebas afectadas y las 159 de la suite completa.
 - Ambos hooks contabilizan 7 tokens de salida para los dos snapshots 1 y 7 del mismo mensaje.
 - 30 perfiles Claude, ninguno con más de tres skills. Las 43 skills siguen disponibles en ambos árboles.
 

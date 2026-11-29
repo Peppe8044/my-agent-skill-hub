@@ -60,7 +60,8 @@ def skill_item(repo, repo_dir, name, tier, files, **extra):
 def build_hub(tmp):
     root = Path(tmp) / "hub"
     for rel in ("AGENTS.md", "CLAUDE.md", "MODEL_POLICY.json", ".claude/settings.json",
-                ".claude/hooks/model_guard.py", "registry/integrations.json",
+                ".claude/hooks/model_guard.py", ".claude/hooks/token_usage.py",
+                "registry/integrations.json",
                 "templates/agent-hub/catalog.py"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REAL / rel, root / rel)
