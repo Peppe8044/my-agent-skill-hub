@@ -1,5 +1,9 @@
 # Changelog del hub
 
+## Unreleased — fase 9.3 (2026-11-29)
+
+- Se documentó el laboratorio OpenViking y el bloqueo de procedencia que deja en pausa el piloto opt-in.
+
 ## Unreleased — corrección del lanzador (2026-11-28)
 - `launch` valida el hub central con `hub.validate` en lugar de exigir `.agent-hub/manifest.json`; los proyectos instalados mantienen la validación del manifiesto. Si `start-phase` falla, no se inicia Claude.
 

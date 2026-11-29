@@ -1,0 +1,105 @@
+{
+  "phase": "9.6",
+  "title": "Ejecución controlada del piloto OpenViking",
+  "objective": "Verificar el perímetro previo al piloto y medir eficiencia solo después del hito de seguridad.",
+  "executive_summary": [
+    "BLOQUEADO. No se acreditó una VM aislada y se detectaron dos interfaces Ethernet activas. El servidor estándar inicializa MCP al arrancar."
+  ],
+  "initial_state": [
+    "Protocolo de fase 9.5 y laboratorio existente."
+  ],
+  "final_state": [
+    "OpenViking detenido. Configuración y pruebas preparadas para un perímetro autorizado."
+  ],
+  "components": [
+    "Matriz de controles y bloque PowerShell de preparación."
+  ],
+  "files": {
+    "created": [
+      "docs/reports/OPENVIKING_PILOT_PREFLIGHT.md",
+      "docs/reports/data/PHASE_09_6.json",
+      "docs/reports/PHASE_09_6_REPORT.md"
+    ],
+    "modified": [
+      "docs/WORK_LOG.md",
+      "docs/reports/LATEST_REPORT.md"
+    ]
+  },
+  "versions": [
+    "OpenViking 0.5.6, runtime existente."
+  ],
+  "commands": [
+    {
+      "cmd": "Get-VM",
+      "result": "VirtualizationException, no se pudo acreditar una VM"
+    },
+    {
+      "cmd": "Get-NetAdapter -IncludeHidden / Get-NetRoute",
+      "result": "CIM 0x80041003 para ambos"
+    },
+    {
+      "cmd": "NetworkInterface.GetAllNetworkInterfaces()",
+      "result": "Dos Ethernet activas y una loopback activa"
+    },
+    {
+      "cmd": "Lectura de openviking/server/app.py",
+      "result": "Se monta /mcp y se inicializa mcp_lifespan en el arranque estándar"
+    },
+    {
+      "cmd": "python scripts/hub.py report render / latest / check",
+      "result": "informe y puntero generados, chequeo correcto"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Contención de red con Ollama local",
+      "status": "failed",
+      "evidence": "El entorno observado tiene interfaces Ethernet activas y no se acreditó perímetro aislado."
+    },
+    {
+      "name": "Arranque estándar sin MCP",
+      "status": "failed",
+      "evidence": "El código del runtime inicia el gestor MCP. No hubo arranque."
+    },
+    {
+      "name": "Configuración independiente, clave y ACL",
+      "status": "pending",
+      "evidence": "Bloque de preparación entregado para una VM desechable. Sin ejecución ni generación de claves en el host."
+    },
+    {
+      "name": "Autenticación ausente e incorrecta",
+      "status": "pending",
+      "evidence": "Sin peticiones al servidor."
+    },
+    {
+      "name": "Solicitud autorizada y aislamiento entre cuentas y proyectos",
+      "status": "pending",
+      "evidence": "Sin peticiones ni ingesta."
+    },
+    {
+      "name": "Hito B, A/B de cinco consultas",
+      "status": "pending",
+      "evidence": "Depende de A. Tokens, exactitud, cobertura, latencia, indexación y consumo sin medir."
+    }
+  ],
+  "evidence": [
+    "[Bloque PowerShell de preparación](OPENVIKING_PILOT_PREFLIGHT.md).",
+    "Al reanudar, A usará recuperación convencional selectiva sobre el corpus sintético congelado, por ejemplo BM25 con k fijo, con las mismas consultas y rúbrica que B. El límite de contexto se fija antes de ejecutar.",
+    "Checkpoint: cambios separados en ramas locales basadas en main. Publicaci?n y PR draft pendientes de autenticaci?n GitHub."
+  ],
+  "risks": [
+    "Loopback controla la escucha, no la salida. Los controles del servidor y el perímetro deben verificarse antes de medir."
+  ],
+  "decisions": [
+    {
+      "decision": "Detener la ejecución",
+      "why": "Sin contención acreditada y con activación MCP en el arranque estándar."
+    }
+  ],
+  "duration": "No medida.",
+  "pending": [
+    "Verificar perímetro en una VM ya aprovisionada, resolver el arranque sin MCP y completar las pruebas HTTP de aislamiento.",
+    "Consumo de agentes sin medir. Sin subagentes."
+  ],
+  "next_phase": "Aplicar el bloque de preparación dentro de la VM y cerrar el arranque sin MCP antes de probar autenticación, aislamiento y eficiencia."
+}

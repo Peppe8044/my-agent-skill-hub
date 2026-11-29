@@ -1,0 +1,121 @@
+{
+  "phase": "9.4",
+  "title": "Procedencia de OpenViking 0.5.6",
+  "objective": "Conciliar el pin externo con el wheel oficial sin modificar el laboratorio.",
+  "executive_summary": [
+    "CONDICIONAL. La release y el contenido del wheel instalado respaldan el nuevo pin como referencia de auditoría. El gitlink requiere aplicación por el mantenedor y la activación sigue pendiente."
+  ],
+  "initial_state": [
+    "Gitlink 600babf130a8dcb1b2ec811e8211c582ca0ae83b. Submódulo sin inicializar."
+  ],
+  "final_state": [
+    "Candidato 831ad81f5838d3502812a48bbec2e1d2930ed13c registrado. Gitlink y entorno existentes intactos."
+  ],
+  "components": [
+    "Comparación Git, cotejo del wheel con el laboratorio y consulta de 326 versiones a OSV."
+  ],
+  "files": {
+    "created": [
+      "docs/reports/data/PHASE_09_4.json",
+      "docs/reports/PHASE_09_4_REPORT.md"
+    ],
+    "modified": [
+      "registry/integrations.json",
+      "docs/SECURITY_REVIEW.md",
+      "docs/EXTERNAL_INTEGRATIONS.md",
+      "docs/WORK_LOG.md",
+      "docs/reports/LATEST_REPORT.md"
+    ]
+  },
+  "versions": [
+    "OpenViking 0.5.6 (Windows x64 ABI3), SDK 0.1.21, LiteLLM 1.103.10, Scrapy 2.20.0."
+  ],
+  "commands": [
+    {
+      "cmd": "git ls-remote (OpenSSL, refs/tags/v0.5.6)",
+      "result": "831ad81f5838d3502812a48bbec2e1d2930ed13c"
+    },
+    {
+      "cmd": "git rev-list --left-right --count 600babf...831ad81",
+      "result": "111 / 0"
+    },
+    {
+      "cmd": "git diff --shortstat 831ad81..600babf",
+      "result": "1309 archivos, 66893 inserciones y 56144 eliminaciones"
+    },
+    {
+      "cmd": "Python estándar: urllib, zipfile y hashlib",
+      "result": "Sujeto y SHA-256 concordantes, 1841 archivos instalados coincidentes"
+    },
+    {
+      "cmd": "OSV querybatch",
+      "result": "326 distribuciones, una coincidencia"
+    },
+    {
+      "cmd": "python scripts/hub.py report render / latest / check",
+      "result": "informe y puntero generados, chequeo correcto"
+    },
+    {
+      "cmd": "python scripts/hub.py validate",
+      "result": "PASS con submódulos externos sin inicializar"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Artefacto, tag y procedencia publicada",
+      "status": "passed",
+      "evidence": "Se cotejó el SHA-256 medido con los metadatos y el sujeto de la atestación validada por PyPI."
+    },
+    {
+      "name": "Cotejo parcial de la instalación",
+      "status": "passed",
+      "evidence": "1841 archivos iguales, cero ausentes y cero distintos dentro del alcance."
+    },
+    {
+      "name": "Consulta de avisos",
+      "status": "passed",
+      "evidence": "Scrapy 2.20.0 devuelve PYSEC-2017-83. No hubo resultados OSV para OpenViking, SDK ni LiteLLM en las versiones instaladas."
+    },
+    {
+      "name": "Controles de ejecución",
+      "status": "pending",
+      "evidence": "Proceso sin arrancar. Pruebas anteriores no repetidas."
+    }
+  ],
+  "evidence": [
+    "[Revisión, comparación y límites](../SECURITY_REVIEW.md).",
+    "[Comandos de aplicación del gitlink](../EXTERNAL_INTEGRATIONS.md)."
+  ],
+  "risks": [
+    "El nuevo pin retrocede 111 commits de fuente respecto al gitlink actual. Escrutinio adicional de Scrapy y binarios/dependencias de terceros pendiente. Falta verificar controles efectivos de ejecución."
+  ],
+  "decisions": [
+    {
+      "decision": "Adopción condicional como referencia de auditoría",
+      "why": "Alinea el repositorio con lo distribuido y con los archivos verificados. La operación Git es independiente del entorno instalado."
+    }
+  ],
+  "duration": "No medida.",
+  "problems": [
+    {
+      "problem": "Git del superproyecto de solo lectura",
+      "solution": "Se compararon commits en un repositorio temporal y se dejó el procedimiento para el mantenedor."
+    }
+  ],
+  "pending": [
+    "Aplicar gitlink y regenerar inventarios en un checkout con todos los submódulos ya disponibles.",
+    "Validar alcance del aviso de Scrapy y controles de autenticación, ACL, aislamiento y red.",
+    "Consumo de esta sesión no medido. Sin subagentes."
+  ],
+  "authorizations": [
+    "Aplicación manual del gitlink en un checkout escribible antes de registrar el pin como activo."
+  ],
+  "github": {
+    "links": [
+      "[PyPI 0.5.6](https://pypi.org/project/openviking/0.5.6/)",
+      "[Release v0.5.6](https://github.com/volcengine/OpenViking/releases/tag/v0.5.6)",
+      "[Aviso OSV](https://osv.dev/vulnerability/PYSEC-2017-83)"
+    ]
+  },
+  "next_phase": "Aplicar el pin como referencia de procedencia. Mantener deshabilitada la ejecución del piloto hasta cerrar los controles pendientes."
+}

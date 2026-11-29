@@ -24,3 +24,4 @@ workspaces/
 !workspaces/.gitkeep
 .agent-hub/budget/
 .agent-hub/usage/
+/ov-phase94.git/
