@@ -280,6 +280,7 @@ def codex_config(root, profile):
     clickup_url = servers["clickup"]["url"]
     return base + f"""
 [mcp_servers.github]
+enabled = false
 url = {json.dumps(github_url)}
 bearer_token_env_var = "GITHUB_PAT_TOKEN"
 http_headers = {{ "X-MCP-Readonly" = "true" }}
@@ -315,6 +316,7 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
     for rel in ("AGENTS.md", "CLAUDE.md", mp.HOOK_REL):
         add(rel, (root / rel).read_bytes())
     add(".codex/config.toml", codex_config(root, profile))
+    add(".agent-hub/bin/launch_codex.py", (root / "scripts/launch_codex.py").read_bytes())
     for src in sorted((root / ".claude/agents").glob("*.md")):
         add(src.relative_to(root), src.read_bytes())
     own_skills = set()

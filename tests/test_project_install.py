@@ -47,6 +47,8 @@ class InstallTests(Isolated, unittest.TestCase):
         for name in ("github", "clickup"):
             self.assertEqual(self.mcp()[name]["url"], native[name]["url"])
         self.assertEqual("true", native["github"]["http_headers"]["X-MCP-Readonly"])
+        self.assertIs(False, native["github"]["enabled"])
+        self.assertTrue((self.p / ".agent-hub/bin/launch_codex.py").is_file())
         self.assertEqual("GITHUB_PAT_TOKEN", native["github"]["bearer_token_env_var"])
         self.assertEqual("created", first["settings"])
         snapshot = tree(self.p)

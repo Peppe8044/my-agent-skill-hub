@@ -11,3 +11,6 @@ El mantenedor necesita editar de forma autónoma dentro de proyectos de confianz
 ## Fase 6.2
 
 Habilitar GitHub, ClickUp y Context7 en Codex para proyectos de perfil `full`, y activar Agent Memory localmente a petición explícita. La aceptación requiere una lectura nativa por integración disponible, una parada verificada del motor real y supervivencia de un proceso ajeno que use el puerto. La corrección del presupuesto se aplica al PR #6 y la instalación nativa al PR #7.
+# Cierre de la fase 6.3
+
+Los mantenedores de Codex usan GitHub mediante `codex_apps` por defecto. El modo Windows alternativo permite usar un PAT DPAPI ya existente y requiere activación explícita. La entrega conserva las integraciones de Claude y exige CI y evidencia de parada segura de Agent Memory antes de fusionar.

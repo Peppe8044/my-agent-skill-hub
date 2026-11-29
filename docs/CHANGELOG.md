@@ -100,3 +100,8 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - Los proyectos de perfil `full` reciben GitHub, ClickUp y Context7 en la configuración nativa de Codex.
 - Agent Memory añade `memory configure-codex` y limita la parada a instancias Compose verificadas.
 - Los fixtures del presupuesto del PR #6 usan registros de asistente con el mismo tipo que el controlador.
+
+## Fase 6.3
+
+- Codex prioriza GitHub mediante `codex_apps`. El transporte independiente está deshabilitado por defecto y el lanzador permite activarlo explícitamente con el PAT DPAPI existente.
+- `hub doctor --codex-only` comprueba el lanzador y diagnostica el acceso CIM necesario para la parada segura en Windows.

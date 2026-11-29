@@ -23,7 +23,7 @@ La plantilla `templates/codex/config.toml` entrega `workspace-write`, `approval_
 | `AGENTS.md` y reglas compartidas | Instrucciones del proyecto. Las aprobaciones y el sandbox son controles de Codex. |
 | `agents/` y `.claude/agents/` | Los roles se pueden usar como referencia para asignar una tarea. Los 30 adaptadores Markdown de Claude requieren una adaptación explícita al formato TOML de agentes de Codex. |
 | `MODEL_POLICY.json`, `model_guard`, `usage_tracker`, hooks ECC y `hub.py launch` | Integrados con Claude. Codex aplica la configuración de su proyecto y publica su propia telemetría. |
-| ClickUp, GitHub y Context7 | Transporte MCP HTTP nativo en Codex para proyectos de perfil `full`. Usa `/mcp` en una sesión del proyecto confiable. `.mcp.json` corresponde a Claude. |
+| ClickUp, GitHub y Context7 | GitHub usa preferentemente `codex_apps`. ClickUp y Context7 tienen transporte HTTP en el perfil `full`. Consulta [la guía de autenticación](MCP_SETUP.md). `.mcp.json` corresponde a Claude. |
 | Agent Memory | Activación local explícita mediante `memory configure-codex`. |
 
 ### Configuración nativa de MCP
@@ -32,6 +32,7 @@ En un proyecto de confianza, registra únicamente los servidores que se usarán.
 
 ```toml
 [mcp_servers.github]
+enabled = false
 url = "https://api.githubcopilot.com/mcp/"
 bearer_token_env_var = "GITHUB_PAT_TOKEN"
 http_headers = { "X-MCP-Readonly" = "true" }
@@ -43,13 +44,13 @@ url = "https://mcp.clickup.com/mcp"
 url = "https://mcp.context7.com/mcp"
 ```
 
-El perfil `full` instala las entradas nativas de GitHub, ClickUp y Context7. El perfil `core` instala los valores base. Si el TOML contiene cambios locales, revisa `.agent-hub/incoming/.codex/config.toml` y conserva una entrada por servicio, también si tu configuración personal usa otro nombre para el mismo endpoint.
+El perfil `full` instala ClickUp, Context7 y la alternativa deshabilitada de GitHub. El perfil `core` instala los valores base. Si el TOML contiene cambios locales, revisa `.agent-hub/incoming/.codex/config.toml` y conserva una entrada por servicio.
 
-- Exporta `GITHUB_PAT_TOKEN` en el entorno que inicia Codex. Dale acceso de lectura al repositorio autorizado. La configuración del Hub solicita el modo de solo lectura con `X-MCP-Readonly`.
+- Para usar el servidor independiente, ejecuta `python scripts/launch_codex.py --standalone-github` con la credencial DPAPI existente según [MCP_SETUP.md](MCP_SETUP.md).
 - Ejecuta `codex -c 'mcp_servers.clickup.url=https://mcp.clickup.com/mcp' mcp login clickup` y autoriza el workspace en el navegador. El override registra el endpoint para esa invocación.
 - Context7 permite consultar documentación pública de forma anónima en `https://mcp.context7.com/mcp`.
 
-Comprueba el registro con `/mcp` en una sesión nueva del proyecto. Para verificar acceso, lee el estado de un PR autorizado, la jerarquía de ClickUp a profundidad cero y la documentación de `pathlib`.
+Comprueba el registro con `/mcp` en una sesión nueva del proyecto. Limita las consultas de ClickUp al espacio personal autorizado.
 
 Fuentes oficiales. [Codex MCP](https://developers.openai.com/codex/mcp), [GitHub MCP](https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md), [ClickUp MCP](https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server), [Context7](https://github.com/upstash/context7/blob/master/docs/resources/all-clients.mdx).
 

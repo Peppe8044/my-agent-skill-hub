@@ -5,12 +5,14 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 import urllib.request
 from pathlib import Path
 
 try:
-    from . import model_policy as mp
+    from . import launch_codex, model_policy as mp
 except ImportError:
+    import launch_codex
     import model_policy as mp
 
 
@@ -70,7 +72,7 @@ def find_godot(environ, which, steam=steam_godot_candidates):
 
 
 def doctor(root, validate_fn, runner=None, environ=None, which=None, http_get=None,
-           platform=None, godot_finder=None):
+           platform=None, godot_finder=None, *, codex_only=False, standalone_github=False):
     runner = runner or default_runner
     environ = os.environ if environ is None else environ
     which = which or shutil.which
@@ -123,9 +125,36 @@ def doctor(root, validate_fn, runner=None, environ=None, which=None, http_get=No
                 f"{len(reg.get('agents', []))} catalog agents approved")
         except (OSError, ValueError, AttributeError):
             add("external-catalog", "WARN", "registry/external_capabilities.json unreadable")
-    r = run(["claude", "--version"])
-    add("claude", "OK" if r and r.returncode == 0 else "WARN",
-        r.stdout.strip() if r and r.returncode == 0 else "claude CLI not available")
+    if not codex_only:
+        r = run(["claude", "--version"])
+        add("claude", "OK" if r and r.returncode == 0 else "WARN",
+            r.stdout.strip() if r and r.returncode == 0 else "claude CLI not available")
+    codex = which("codex")
+    add("codex", "OK" if codex else "WARN", "CLI available" if codex else "CLI not found")
+    launcher = (Path(root) / "scripts/launch_codex.py").is_file()
+    add("codex-launcher", "OK" if launcher else "FAIL",
+        "launcher present" if launcher else "launcher missing")
+    try:
+        config = Path(root) / ".codex/config.toml"
+        servers = tomllib.loads(config.read_text(encoding="utf-8")).get("mcp_servers", {}) if config.is_file() else {}
+        enabled = any(
+            server.get("enabled", True) and (
+                name == "github" or str(server.get("url", "")).rstrip("/").lower()
+                == "https://api.githubcopilot.com/mcp")
+            for name, server in servers.items()
+        )
+        add("codex-github-config", "WARN" if enabled else "OK",
+            "standalone GitHub is enabled in this project TOML" if enabled else
+            "standalone GitHub is disabled or absent in this project TOML")
+    except (OSError, ValueError, AttributeError):
+        add("codex-github-config", "WARN", "project MCP configuration could not be inspected")
+    if standalone_github:
+        path = launch_codex.credential_path(environ)
+        credential = platform == "win32" and path is not None and path.is_file()
+        add("codex-github", "OK" if credential else "FAIL",
+            "DPAPI file present (metadata only)" if credential else "Windows DPAPI file unavailable")
+    else:
+        add("codex-github", "OK", "codex_apps preferred; standalone opt-in (authentication not probed)")
     r = run(["gh", "auth", "status"])
     if r is None:
         add("gh", "WARN", "gh not available")
@@ -163,6 +192,15 @@ def doctor(root, validate_fn, runner=None, environ=None, which=None, http_get=No
     problems = mp.check_runtime_env(environ)
     add("model-env", "FAIL" if problems else "OK", "; ".join(problems) if problems else "no overriding model variables")
     if platform == "win32":
+        # Match the provider's requirement for both command line and executable path.
+        cim = run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                   "$ErrorActionPreference='Stop'; "
+                   "$p=Get-CimInstance Win32_Process -Filter ('ProcessId=' + $PID); "
+                   "if ($p.CommandLine -and $p.ExecutablePath) { exit 0 }; exit 1"])
+        cim_ready = cim is not None and cim.returncode == 0
+        add("agent-memory-windows-stop", "OK" if cim_ready else "WARN",
+            "CIM can identify the probe process" if cim_ready else
+            "CIM identity unavailable; safe shutdown of a live Compose daemon may be blocked")
         r = run(["git", "config", "core.longpaths"])
         longpaths = bool(r and r.returncode == 0 and r.stdout.strip().lower() == "true")
         add("git-longpaths", "OK" if longpaths else "WARN",

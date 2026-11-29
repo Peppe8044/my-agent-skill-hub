@@ -19,3 +19,11 @@
 - [x] Añadir configuración explícita de Agent Memory sin hooks.
 - [ ] Publicar ambos cambios y verificar sus checks.
 - [ ] Confirmar la parada del motor vivo con lectura CIM y repetir las tres lecturas por Codex nativo tras resolver credenciales y transporte.
+
+## Fase 6.3
+
+- [x] Reutilizar la evidencia de conectividad aprobada y priorizar GitHub en `codex_apps`.
+- [x] Entregar el lanzador optativo con DPAPI, la guía MCP y el diagnóstico sin Claude.
+- [ ] Actualizar el PR #7 sobre la rama del #6 y comprobar sus checks.
+- [ ] Demostrar la parada real del motor en Windows con verificación de identidad y los tres listeners cerrados.
+- [ ] Con la parada segura y CI verificadas, fusionar primero #6, retargetear #7 a `main` y verificar los checks del nuevo destino.
