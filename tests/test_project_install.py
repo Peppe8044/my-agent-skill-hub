@@ -29,6 +29,8 @@ class InstallTests(Isolated, unittest.TestCase):
     def go(self, **kw):
         kw.setdefault("home", self._home.name)
         kw.setdefault("runtime_scan", False)
+        if kw.get("profile", "full") == "full":
+            kw.setdefault("mcp_profile", "full")
         return install(hub.ROOT, self.p, fetch_external=False, **kw)
 
     def mcp(self):

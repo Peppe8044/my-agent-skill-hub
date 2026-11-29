@@ -39,7 +39,7 @@ flowchart TD
 Opus solo en el orquestador de la sesión principal; Sonnet para ejecución especializada; Haiku para tareas simples y acotadas. Capas de cumplimiento: `hub.py validate` (estático), hook PreToolUse `model_guard` con matcher `Agent|Task` (runtime) y comprobaciones de entorno en `hub.py launch`. El supervisor es un subagente Sonnet de planificación que no crea subagentes. Ver `docs/decisions/0003-model-routing-policy.md`.
 
 ## Instalación
-Perfil `full` por defecto; no sobrescribe archivos del proyecto (los deja en `.agent-hub/incoming/`), fusiona settings y declara MCP solo sin duplicados. Ver `docs/decisions/0004-installer-mcp-dedup-and-preservation.md`.
+El paquete de instalación predeterminado es `full` y el perfil MCP es `minimal`. El manifiesto define el perfil del proyecto y el argumento de lanzamiento lo puede cambiar por sesión. Ver ADR 0004 y 0005.
 
 ## Controles
 - Requisitos y stack aprobados antes de cambios amplios.

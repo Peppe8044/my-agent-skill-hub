@@ -45,7 +45,9 @@ class BootstrapTests(Isolated, unittest.TestCase):
             bootstrap(hub.ROOT, Path(tmp), fetch_external=False, runtime_scan=False, home=self._home.name)
             self.assertEqual(0, launch(tmp, {"CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"}))
         self.assertEqual(["claude", "--agent", "orchestrator", "--model", "opus", "--effort", "medium"],
-                         call.call_args[0][0])
+                         call.call_args[0][0][:7])
+        self.assertEqual(["--strict-mcp-config", "--mcp-config"], call.call_args[0][0][7:9])
+        self.assertEqual("false", call.call_args.kwargs["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"])
 
     @patch("scripts.bootstrap.subprocess.call", return_value=0)
     @patch("scripts.bootstrap.shutil.which", return_value="claude")

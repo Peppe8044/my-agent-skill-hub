@@ -8,10 +8,12 @@ import urllib.request
 from pathlib import Path
 
 try:
+    from .mcp_profiles import DEFAULT, codex_flags, launch_claude, selected_servers
     from .project_install import install, digest, lp
     from .integrations import status
     from . import model_policy as mp
 except ImportError:
+    from mcp_profiles import DEFAULT, codex_flags, launch_claude, selected_servers
     from project_install import install, digest, lp
     from integrations import status
     import model_policy as mp
@@ -63,9 +65,9 @@ def probe_memory():
     except (OSError,ValueError):
         return {"state":"unreachable"}
 
-def bootstrap(root,target,fetch_external=True,*,runtime_scan=True,home=None,runner=None,which=None):
+def bootstrap(root,target,fetch_external=True,*,runtime_scan=False,home=None,runner=None,which=None,mcp_profile=None):
     root,target=Path(root).resolve(),Path(target).resolve()
-    result=install(root,target,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which)
+    result=install(root,target,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
     errors=verify_project(target)
     report={"installation":result,"static_errors":errors,"environment":status(root,target),
             "agentmemory":probe_memory(),
@@ -89,14 +91,14 @@ def bootstrap(root,target,fetch_external=True,*,runtime_scan=True,home=None,runn
     path.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     return report
 
-def update(root,target,fetch_external=False,*,runtime_scan=False,home=None,runner=None,which=None):
+def update(root,target,fetch_external=False,*,runtime_scan=False,home=None,runner=None,which=None,mcp_profile=None):
     """Safe update of an installed project: same profile, project values for tunable keys kept."""
     root,target=Path(root).resolve(),Path(target).resolve()
     manifest=target/".agent-hub/manifest.json"
     if not manifest.is_file():
         raise ValueError("Not an Agent Hub project (no .agent-hub/manifest.json); use install")
     profile=json.loads(manifest.read_text(encoding="utf-8")).get("profile","full")
-    result=install(root,target,profile,fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which)
+    result=install(root,target,profile,fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
     return {"installation":result,"static_errors":verify_project(target),
             "pending_reconciliation":pending_reconciliation(target)}
 def verify_hub(root):
@@ -107,7 +109,7 @@ def verify_hub(root):
         import hub
     return hub.validate(Path(root).resolve())
 
-def launch(target,environ=None,phase=None,root=None):
+def launch(target,environ=None,phase=None,root=None,*,client="claude",mcp_profile=None):
     environ=os.environ if environ is None else environ
     problems=mp.check_runtime_env(environ)
     target=Path(target).resolve()
@@ -126,9 +128,19 @@ def launch(target,environ=None,phase=None,root=None):
     errors=verify_hub(target) if target==root else verify_project(target)
     if errors:
         raise ValueError("; ".join(errors))
-    executable=shutil.which("claude")
+    manifest = target / ".agent-hub/manifest.json"
+    installed = json.loads(manifest.read_text(encoding="utf-8")) if target != root else {}
+    desired = selected_servers(root, mcp_profile or installed.get("mcp_profile", DEFAULT))
+    executable = shutil.which(client)
+    if client == "codex" and os.name == "nt":
+        executable = shutil.which("codex.exe") or shutil.which("codex.cmd") or executable
     if not executable:
-        raise ValueError("Claude Code not on PATH")
+        raise ValueError(f"{client} not on PATH")
+    if client == "codex":
+        if phase:
+            raise ValueError("--phase is supported by the Claude launcher")
+        flags = codex_flags(executable, target, environ, desired)
+        return subprocess.call([executable, *flags], cwd=target, env=environ)
     # Pass the orchestrator's declared effort explicitly: a user-level modelSettings effort
     # (observed: xhigh) otherwise wins over the agent frontmatter for the main session.
     orchestrator=target/".claude/agents/orchestrator.md"
@@ -142,4 +154,4 @@ def launch(target,environ=None,phase=None,root=None):
             print("PROBLEM: model_guard start-phase failed with exit code",code)
             return 4
         cmd.append(f"Fase {phase}: usa docs/reports/LATEST_REPORT.md como traspaso; no releas fases anteriores ni repitas auditorias.")
-    return subprocess.call(cmd,cwd=target)
+    return launch_claude(cmd, target, environ, desired)

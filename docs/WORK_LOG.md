@@ -246,3 +246,11 @@ Objetivo y aceptación en PROJECT_BRIEF y TASK_PLAN. Base `93a9c01`. Se amplió 
 Se revisaron carreras, estado corrupto, reservas sin transcript, persistencia de consumo legado, permisos de edición y ausencia de captura de contenido. Las pruebas y limitaciones quedan en QUALITY_REPORT y en el informe 10.3. El mantenedor puede verificar con los comandos del informe. La reversión debe abarcar código, política y hashes de hooks, y conservar el ledger local y sus copias antes de cualquier cambio de esquema. Siguiente responsable: mantenedor del PR 11.
 
 Verificación final aprobada con 52 pruebas focalizadas y 165 en la suite completa. Pasaron validate, report check, check-docs contra origin/main y diff check contra 93a9c01.
+
+## 2026-11-29 America/Santiago. Fase 10.4, perfiles MCP
+
+PR 11, base 6cebdb3. Objetivo: reducir definiciones iniciales y preservar configuración personalizada. Cambios en scripts/mcp_profiles.py, bootstrap, instalador, CLI, registro y pruebas. El manifiesto conserva el perfil y el launcher filtra las integraciones en cada sesión. ADR 0005 recoge la decisión.
+
+Codex CLI 0.172.0 con CODEX_HOME temporal: tres servidores configurados habilitados antes, cero en minimal. GitHub deduplicado y Apps/plugins desactivados por opciones de sesión. Claude comprobado con llamadas simuladas. El alcance se limitó a selección y configuración por falta de telemetría en tiempo real. No se midieron herramientas activas ni tokens del turno. No hubo ejecutores.
+
+Suite completa: 168 pruebas. Validate pasó con submódulos sin inicializar. Reporte, comandos y límites en reports/PHASE_10_4_REPORT.md. Pendiente para verificación autorizada por el mantenedor: sesión real por cliente y recuento de herramientas/contexto.

@@ -138,3 +138,9 @@
 - Resultados y comandos reproducibles en PHASE_10_3_REPORT.md.
 
 Verificación final aprobada con 52 pruebas focalizadas y 165 en la suite completa. Pasaron validate, report check, check-docs contra origin/main y diff check contra 93a9c01.
+
+## Fase 10.4. Perfiles MCP
+
+168 pruebas pasaron. Incluyen configuraciones nativas preservadas, migración al valor predeterminado, selección de perfiles, argumentos Claude y detención ante discrepancias Codex. Se comprobó el inventario real de configuración de Codex CLI con un directorio temporal y endpoints sintéticos o de registro, sin invocar herramientas remotas.
+
+El filtrado opera por sesión. Los inventarios potencialmente sensibles de Codex quedan en memoria y los errores del perfil no imprimen su contenido. Los archivos nativos y las credenciales permanecen en sus ubicaciones. Quedan pendientes las pruebas con ambos modelos, políticas administradas, Apps en el host de escritorio y definiciones de herramientas. Validación estática omite hashes de submódulos ausentes. La reversión del perfil se hace con update --mcp-profile y para una sesión con launch --mcp-profile.

@@ -100,3 +100,8 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - El guard de Claude aplica un cupo compartido de un ejecutor por defecto y registra la reserva antes de admitirlo. Conserva los límites históricos de fase y sesión y añade un límite configurable por perfil de agente dentro de la sesión.
 - El ledger concilia el consumo observado y registra avisos al 50 % y 75 % y un checkpoint al 90 %. `budget status` muestra uso, reservas y marcas. `budget release-pending SESSION PROFILE` permite al operador retirar una reserva sin ejecución confirmada.
 - El guard de archivos restringe al orquestador identificado por Claude a ediciones Markdown mediante las herramientas directas y protege el ledger.
+
+## Unreleased. Fase 10.4
+
+- Seis perfiles MCP por sesión, con minimal como predeterminado y herencia en install, new, bootstrap y update.
+- Launch admite Codex CLI y controla Apps y plugins aparte de los servidores MCP. Claude Code usa una lista explícita y su ajuste de conectores.

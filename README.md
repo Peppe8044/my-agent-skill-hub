@@ -69,12 +69,12 @@ Al terminar cada fase se genera `docs/reports/PHASE_NN_REPORT.md` (19 secciones,
 
 - **Archivos del proyecto nunca se sobrescriben:** la versión del hub se deja en `.agent-hub/incoming/<ruta>`, se lista en `conflicts` y `bootstrap` informa `ready: false` hasta reconciliar. Los conflictos de política (settings con modelo no opus o variables prohibidas) detienen la instalación antes de escribir.
 - **Hooks:** el único hook que se instala es el propio `model_guard` del hub. El código upstream de `external/` (hooks, instaladores, MCP) nunca se activa ni se ejecuta.
-- **MCP:** se declaran los servidores HTTP de GitHub y ClickUp en `.mcp.json` del proyecto **solo si no existe uno equivalente** (mismo nombre normalizado o URL) en el `.mcp.json` del proyecto, en el ámbito usuario/local (`~/.claude.json`) o en la lista de runtime de `claude mcp list` (incluye conectores de claude.ai). Los duplicados omitidos se listan en el informe de instalación y los servidores existentes nunca se eliminan ni reescriben. `--no-runtime-mcp-scan` omite `claude mcp list`. Declarar un servidor no lo autentica: Claude Code pide aprobación antes de usar servidores MCP del proyecto y las credenciales siguen siendo locales.
+- **MCP:** el perfil de sesión predeterminado es `minimal`. Usa `--mcp-profile` para seleccionar integraciones en el launcher. Los perfiles y sus diferencias por cliente están en [INTEGRATION_BOOTSTRAP.md](docs/INTEGRATION_BOOTSTRAP.md).
 
-Iniciar con `claude --agent orchestrator --model opus` (o `python scripts/hub.py launch`). Ver ADR 0004.
+Inicia con `python scripts/hub.py launch --target PATH`. Agrega `--client codex` para Codex CLI.
 
 ### External integrations
-Default full installation declares GitHub and ClickUp project MCP servers (only when no equivalent exists in project, user/local or runtime scope) and copies reviewed external skills from the central approval registry. Run `python scripts/hub.py integrations --target PATH` to inspect prerequisites. See docs/INTEGRATION_BOOTSTRAP.md for services requiring local setup and real verification.
+The full installation bundle copies reviewed external skills. MCP session profiles are configured independently.
 
 ### One-command bootstrap
 `python scripts/hub.py bootstrap --target PATH` installs project-local files, verifies their hashes and model declarations, checks prerequisites and probes the local Agent Memory health endpoint. It writes `.agent-hub/bootstrap-report.json`. `python scripts/hub.py launch --target PATH` verifies managed files, refuses to start if forbidden model environment variables are set (`CLAUDE_CODE_SUBAGENT_MODEL` other than sonnet/haiku, `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) and starts Claude Code with Opus and `--effort` from the orchestrator definition (`high`), because a user-level `effortLevel` would otherwise win. External runtime setup and credentials remain local prerequisites; see docs/LOCAL_COMPLETION.md.

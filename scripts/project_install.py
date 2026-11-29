@@ -11,11 +11,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 try:
+    from .mcp_profiles import DEFAULT, PROFILES
     from .integrations import approved_files, mcp_config, plan_external
     from . import model_policy as mp
     from . import hooks_manager as hm
 except ImportError:
     import hooks_manager as hm
+    from mcp_profiles import DEFAULT, PROFILES
     from integrations import approved_files, mcp_config, plan_external
     import model_policy as mp
 
@@ -272,7 +274,7 @@ def _prune_backups(base, keep=5):
 
 
 def install(root, target, profile="full", fetch_external=True, *, home=None,
-            runtime_scan=True, runner=None, which=None):
+            runtime_scan=False, runner=None, which=None, mcp_profile=None):
     root, target = Path(root).resolve(), Path(target).resolve()
     if target == root or root in target.parents and target.parent != root / "workspaces":
         # Nested workspaces are supported, but never overwrite the hub itself.
@@ -280,6 +282,8 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
             raise ValueError("Unsafe installation target")
     if profile not in {"full", "core"}:
         raise ValueError("Unknown installation profile")
+    if mcp_profile is not None and mcp_profile not in PROFILES:
+        raise ValueError("Unknown MCP profile")
     home = default_home() if home is None else home
     runner = runner or default_runner
     which = which or shutil.which
@@ -320,7 +324,7 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
                 catalog.append({"source": repo.name, "path": src.relative_to(repo).as_posix(), "status": "review-required"})
     if legacy or profile != "full":
         add(".agent-hub/external-catalog.json", (json.dumps(catalog, indent=2)+"\n").encode())
-    add(".agent-hub/README.md", b"# Agent Hub\nOwn agents and skills are installed. Approved external skills are active or searchable via .agent-hub/bin/catalog.py; MCP services need their own setup. Start Claude with: claude --agent orchestrator --model opus\n")
+    add(".agent-hub/README.md", b"# Agent Hub\nOwn agents and skills are installed. Approved external skills are active or searchable via .agent-hub/bin/catalog.py; Use the hub launch command for MCP profiles. Integrations require their own authentication.\n")
     ltarget = lp(target)
     manifest_path = ltarget / ".agent-hub/manifest.json"
     def safe_path(rel):
@@ -416,8 +420,13 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
     mcp_path = safe_path(".mcp.json")
     if mcp_path.exists() and not mcp_path.is_file():
         raise ValueError("Unsafe path: .mcp.json")
-    if profile == "full":
-        mcp_report, new_mcp = plan_mcp(target, mcp_config(root)["mcpServers"], home, runtime_scan, runner, which)
+    mcp_profile = mcp_profile or previous.get("mcp_profile", DEFAULT)
+    if mcp_profile not in PROFILES:
+        raise ValueError("Unknown MCP profile in manifest")
+    if profile == "full" and mcp_profile == "full":
+        legacy_servers = mcp_config(root)["mcpServers"]
+        mcp_report, new_mcp = plan_mcp(target, legacy_servers, home, runtime_scan, runner, which)
+    mcp_report["profile"] = mcp_profile
     conflicts = []
     for rel, data in files.items():
         p = safe_path(rel)
@@ -518,7 +527,7 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
                                                             if r in conflicts}
         (ltarget / ENABLED_REL).write_text(json.dumps(enabled, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(json.dumps({"profile": profile, "files": manifest_files, "merged": merged,
+    manifest_path.write_text(json.dumps({"profile": profile, "mcp_profile": mcp_profile, "files": manifest_files, "merged": merged,
                                          "external": manifest_ext, "policy_overrides": policy_overrides},
                                         indent=2)+"\n", encoding="utf-8")
     if backup_id:
