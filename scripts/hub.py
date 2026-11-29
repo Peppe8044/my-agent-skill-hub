@@ -31,6 +31,7 @@ RUNTIMES = [ROOT / ".claude" / "skills", ROOT / ".agents" / "skills"]
 REQUIRED = (
     "AGENTS.md", "CLAUDE.md", "README.md", "MODEL_POLICY.json", ".claude/settings.json",
     ".claude/hooks/model_guard.py",
+    ".claude/hooks/token_usage.py",
     "docs/GOVERNANCE.md", "docs/WORK_LOG.md", "docs/CHANGELOG.md",
     "docs/EXCEPTIONS.md", "docs/ARCHITECTURE.md",
     "templates/project/PROJECT_BRIEF.md",

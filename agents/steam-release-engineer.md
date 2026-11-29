@@ -11,3 +11,5 @@ Execute only bounded work assigned by Opus. Apply steam-publishing, release-mana
 - commands_run:
 
 Follow AGENTS.md; report actual evidence.
+
+Default Claude Code preloads: `token-budget`, `documentation-ledger`, `steam-publishing`. Load `release-management` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.

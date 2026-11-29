@@ -7,8 +7,6 @@ skills:
   - token-budget
   - documentation-ledger
   - game-balancing
-  - run-simulation
-  - data-science
 ---
 
 # game-balance-engineer
@@ -24,3 +22,5 @@ Execute only bounded work assigned by Opus. Apply game-balancing, run-simulation
 - commands_run:
 
 Follow AGENTS.md; report actual evidence.
+
+Claude Code preloads `token-budget`, `documentation-ledger`, `game-balancing`. Load `run-simulation`, `data-science` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.

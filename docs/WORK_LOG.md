@@ -206,3 +206,19 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
   - `python -m unittest discover -s tests` → Ran 154 tests, OK.
   - `python scripts/hub.py validate` → PASS.
 - **Ejecución:** orchestrator (self), cambio de pocas líneas; ejecutores: ninguno (0 tokens). Riesgo bajo-medio (lanzador; sin cambios en hooks ni en la política): verificación por diff y pruebas focalizadas.
+# Fase 10 — Diagnóstico P0, 2026-11-29
+
+- Alcance aislado desde `dc0b5a6`. Diagnóstico, plan, criterios A/B e informe en `docs/PHASE_10_DIAGNOSTICO.md` y `docs/reports/`.
+- Fixture sintético confirma guard 1 frente a tracker 7 con snapshots del mismo mensaje. `python -m unittest discover -s tests -p test_model_guard.py` pasó 19 pruebas. Se generó y validó el informe. Sin prueba A/B ni medición del consumo de sesión.
+- Queda pendiente corregir la paridad de conteo, luego aplicar los controles por etapas y medir. Los cambios actuales son documentales.
+
+## Fase 10.1 — Conteo y skills
+
+- Contador compartido en `.claude/hooks/token_usage.py`. Guard y tracker conservan el último valor explícito de un snapshot acumulativo. Bloqueos y escritura atómica preservan el estado existente. Registro de hooks e instalador actualizados.
+- Precarga de 115 a 87 referencias y de 18 a 0 perfiles por encima de tres. Fuentes y perfiles Claude actualizados. Se mantienen las 43 skills y los controles aplicables bajo demanda.
+- Pasaron 19 pruebas del guard, 4 del contador y 16 del instalador (15 de suite y 1 de actualización focalizada), además de `hub.py validate` y `git diff --check`. Validación externa omitida por falta de submódulos. Sin medición de cuota ni ejecución de Claude.
+
+
+## Checkpoint final ? 2026-11-29
+
+Se consolidaron las evidencias en una rama local separada. PR draft pendiente de autenticaci?n GitHub.

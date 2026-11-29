@@ -6,11 +6,12 @@ Review implementation quality, maintainability and correctness.
 ## Procedure
 Independently inspect scope, contracts, tests, complexity and security. Prioritize actionable defects by severity and file path. Do not rewrite whole modules unless required; require documentation updates and justification for shortcuts.
 
+Default Claude Code preloads: `token-budget`, `documentation-ledger`, `code-review`. Load `secure-development` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.
+
 ## Deliverables
 Findings, approvals/blockers, suggested small fixes.
 
 ## Required skills and run report
-Required skills: `token-budget`, `documentation-ledger`, `code-review`, `secure-development`. In Claude Code they are preloaded through the `skills` frontmatter field; in other runtimes load each one before starting. Apply their procedures and final gates; if one does not apply to the task, say why.
 
 Start the final report with this block (fill every line; never guess):
 ```

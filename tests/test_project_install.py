@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from scripts import hub, model_policy as mp
 from scripts.bootstrap import bootstrap, verify_project
-from scripts.project_install import PolicyConflictError, install, norm_name, norm_url, parse_mcp_list
+from scripts.project_install import PolicyConflictError, digest, install, norm_name, norm_url, parse_mcp_list
 from tests.support import Isolated
 
 CLICKUP = {"type": "http", "url": "https://mcp.clickup.com/mcp"}
@@ -53,6 +53,26 @@ class InstallTests(Isolated, unittest.TestCase):
         self.go(profile="core")
         self.assertTrue((self.p / ".claude/hooks/model_guard.py").is_file())
         self.assertFalse((self.p / ".mcp.json").exists())
+
+    def test_upgrade_updates_managed_profile_and_keeps_demand_skills(self):
+        self.go(profile="core")
+        relative = ".claude/agents/backend-engineer.md"
+        profile = self.p / relative
+        current = profile.read_bytes()
+        old = current.replace(b"  - api-design", b"  - api-design\n  - secure-development")
+        self.assertNotEqual(current, old)
+        profile.write_bytes(old)
+        manifest = self.p / ".agent-hub/manifest.json"
+        baseline = json.loads(manifest.read_text(encoding="utf-8"))
+        baseline["files"][relative] = digest(old)
+        manifest.write_text(json.dumps(baseline), encoding="utf-8")
+
+        result = self.go(profile="core")
+        self.assertEqual([], result["conflicts"])
+        self.assertEqual(current, profile.read_bytes())
+        for runtime in (".claude", ".agents"):
+            self.assertTrue((self.p / runtime / "skills/secure-development/SKILL.md").is_file())
+        self.assertTrue((self.p / ".claude/hooks/token_usage.py").is_file())
 
     def test_preserves_existing_and_stages_incoming(self):
         (self.p / "CLAUDE.md").write_bytes(b"custom\r\nline")

@@ -1,5 +1,10 @@
 # Changelog del hub
 
+## Unreleased — fase 10.1
+
+- Los hooks Claude usan un contador común de snapshots y conservan el estado al actualizarlo concurrentemente.
+- Los perfiles Claude precargan como máximo tres skills. Las demás siguen disponibles bajo demanda.
+
 ## Unreleased — corrección del lanzador (2026-11-28)
 - `launch` valida el hub central con `hub.validate` en lugar de exigir `.agent-hub/manifest.json`; los proyectos instalados mantienen la validación del manifiesto. Si `start-phase` falla, no se inicia Claude.
 

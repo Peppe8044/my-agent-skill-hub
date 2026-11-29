@@ -103,12 +103,14 @@ def build_registry(hub_root=ROOT):
     hooks = []
     for d in decisions["own"]:
         path = hub_root / d["script"]
+        paths = [d["script"], *d.get("support_files", [])]
         entry = {
             "id": d["id"], "source": "own", "status": "approved", "mandatory": bool(d.get("mandatory")),
             "default_enabled": bool(d.get("default_enabled")), "runtime": d["runtime"],
             "events": d["events"],
-            "files": [{"path": d["script"], "sha256": _sha(path.read_bytes()) if path.is_file() else None}],
-            "install_paths": [d["script"]], "command": _own_command(d["script"]),
+            "files": [{"path": rel, "sha256": _sha((hub_root / rel).read_bytes())
+                       if (hub_root / rel).is_file() else None} for rel in paths],
+            "install_paths": paths, "command": _own_command(d["script"]),
             "dependencies": [d["runtime"]], "risk": d.get("risk", "low"), "areas": d.get("areas", []),
             "reason": d.get("notes", ""),
         }
@@ -344,11 +346,11 @@ def plan_hooks(hub_root, target, profile, prev_files, home):
             report["disabled"].append(h["id"])
             continue
         if h["source"] == "own":
-            f = hub_root / h["files"][0]["path"]
-            if not f.is_file():
+            paths = [hub_root / entry["path"] for entry in h["files"]]
+            if any(not path.is_file() for path in paths):
                 report["skipped"][h["id"]] = "hub file not present"
                 continue
-            files = {h["install_paths"][0]: f.read_bytes()}
+            files = {dest: path.read_bytes() for dest, path in zip(h["install_paths"], paths)}
         else:
             files, reason = ecc_hook_files(hub_root, h)
             if reason:
@@ -476,10 +478,8 @@ def set_enabled(hub_root, target, hook_id, enable):
     settings = _read_settings(settings_path)
     if enable:
         if hook["source"] == "own":
-            src = hub_root / hook["files"][0]["path"]
-            if not src.is_file():
-                raise ValueError("hub file not present: " + hook["files"][0]["path"])
-            files = {hook["install_paths"][0]: src.read_bytes()}
+            files = {dest: (hub_root / entry["path"]).read_bytes()
+                     for dest, entry in zip(hook["install_paths"], hook["files"])}
         else:
             files, reason = ecc_hook_files(hub_root, hook)
             if reason:

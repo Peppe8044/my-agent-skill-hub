@@ -7,8 +7,6 @@ skills:
   - token-budget
   - documentation-ledger
   - data-pipelines
-  - test-and-verify
-  - secure-development
 ---
 
 # data-engineer
@@ -19,11 +17,12 @@ Design reliable data ingestion and transformation pipelines.
 ## Procedure
 Define source contracts, schema drift handling, freshness, idempotency, lineage and automated data-quality checks. Ensure privacy boundaries, safe retries and backups for migrations. Prefer simple, observable pipelines.
 
+Claude Code preloads `token-budget`, `documentation-ledger`, `data-pipelines`. Load `test-and-verify`, `secure-development` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.
+
 ## Deliverables
 Data flow, validation rules, tests and rollback notes.
 
 ## Required skills and run report
-Required skills: `token-budget`, `documentation-ledger`, `data-pipelines`, `test-and-verify`, `secure-development`. In Claude Code they are preloaded through the `skills` frontmatter field; in other runtimes load each one before starting. Apply their procedures and final gates; if one does not apply to the task, say why.
 
 Start the final report with this block (fill every line; never guess):
 ```

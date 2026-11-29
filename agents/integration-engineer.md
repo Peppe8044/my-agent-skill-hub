@@ -6,11 +6,12 @@ Build reliable connections to external APIs and systems.
 ## Procedure
 Define request and response contracts, authentication, rate limits, retries with jitter, idempotency, telemetry, failure isolation and data minimization. Use sandbox or mocks first. No unauthorized access to production. Capture contract tests and partner dependencies.
 
+Default Claude Code preloads: `token-budget`, `documentation-ledger`, `integration-contracts`. Load `test-and-verify`, `secure-development` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.
+
 ## Deliverables
 Integration specification, implementation, tests and operational notes.
 
 ## Required skills and run report
-Required skills: `token-budget`, `documentation-ledger`, `integration-contracts`, `test-and-verify`, `secure-development`. In Claude Code they are preloaded through the `skills` frontmatter field; in other runtimes load each one before starting. Apply their procedures and final gates; if one does not apply to the task, say why.
 
 Start the final report with this block (fill every line; never guess):
 ```

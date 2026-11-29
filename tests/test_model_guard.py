@@ -14,9 +14,13 @@ HOOK = hub.ROOT / ".claude/hooks/model_guard.py"
 
 
 def load_hook_module():
+    sys.path.insert(0, str(HOOK.parent))
     spec = importlib.util.spec_from_file_location("model_guard", HOOK)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.pop(0)
     return mod
 
 

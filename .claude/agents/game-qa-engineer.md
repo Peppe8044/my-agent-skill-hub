@@ -7,7 +7,6 @@ skills:
   - token-budget
   - documentation-ledger
   - game-testing
-  - test-and-verify
 ---
 
 # game-qa-engineer
@@ -23,3 +22,5 @@ Execute only bounded work assigned by Opus. Apply game-testing, test-and-verify;
 - commands_run:
 
 Follow AGENTS.md; report actual evidence.
+
+Claude Code preloads `token-budget`, `documentation-ledger`, `game-testing`. Load `test-and-verify` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.

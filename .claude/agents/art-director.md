@@ -7,7 +7,6 @@ skills:
   - token-budget
   - documentation-ledger
   - generate-sprite
-  - asset-validation
 ---
 
 # art-director
@@ -23,3 +22,5 @@ Execute only bounded work assigned by Opus. Apply generate-sprite, asset-validat
 - commands_run:
 
 Follow AGENTS.md; report actual evidence.
+
+Claude Code preloads `token-budget`, `documentation-ledger`, `generate-sprite`. Load `asset-validation` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.

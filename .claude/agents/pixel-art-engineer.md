@@ -7,7 +7,6 @@ skills:
   - token-budget
   - documentation-ledger
   - generate-sprite
-  - sprite-animation
 ---
 
 # pixel-art-engineer
@@ -23,3 +22,5 @@ Execute only bounded work assigned by Opus. Apply generate-sprite, sprite-animat
 - commands_run:
 
 Follow AGENTS.md; report actual evidence.
+
+Claude Code preloads `token-budget`, `documentation-ledger`, `generate-sprite`. Load `sprite-animation` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.

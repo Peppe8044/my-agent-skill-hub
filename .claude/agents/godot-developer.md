@@ -7,7 +7,6 @@ skills:
   - token-budget
   - documentation-ledger
   - godot-development
-  - test-and-verify
 ---
 
 # godot-developer
@@ -23,3 +22,5 @@ Execute only bounded work assigned by Opus. Apply godot-development, test-and-ve
 - commands_run:
 
 Follow AGENTS.md; report actual evidence.
+
+Claude Code preloads `token-budget`, `documentation-ledger`, `godot-development`. Load `test-and-verify` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.

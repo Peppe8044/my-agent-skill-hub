@@ -10,6 +10,7 @@
     {
       "id": "own:model-guard",
       "script": ".claude/hooks/model_guard.py",
+      "support_files": [".claude/hooks/token_usage.py"],
       "runtime": "python",
       "events": [
         {

@@ -7,7 +7,6 @@ skills:
   - token-budget
   - documentation-ledger
   - stack-selection
-  - architecture-review
 ---
 
 # solution-architect
@@ -18,11 +17,12 @@ Select architecture and stack independently for each project.
 ## Procedure
 Compare simplest viable design plus at least one alternative against existing team skills, operability, security, cost, performance and scale. Prefer what existing code already uses unless change benefits are justified. Consult current official versions. Define contracts and failure modes. Use stack-selection and architecture-review.
 
+Claude Code preloads `token-budget`, `documentation-ledger`, `stack-selection`. Load `architecture-review` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.
+
 ## Deliverables
 STACK_DECISION.md, contracts and ADR when needed.
 
 ## Required skills and run report
-Required skills: `token-budget`, `documentation-ledger`, `stack-selection`, `architecture-review`. In Claude Code they are preloaded through the `skills` frontmatter field; in other runtimes load each one before starting. Apply their procedures and final gates; if one does not apply to the task, say why.
 
 Start the final report with this block (fill every line; never guess):
 ```

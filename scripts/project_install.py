@@ -291,7 +291,7 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
     files = {}
     def add(rel, data):
         files[str(rel).replace("\\", "/")] = data
-    for rel in ("AGENTS.md", "CLAUDE.md", mp.HOOK_REL):
+    for rel in ("AGENTS.md", "CLAUDE.md", mp.HOOK_REL, ".claude/hooks/token_usage.py"):
         add(rel, (root / rel).read_bytes())
     for src in sorted((root / ".claude/agents").glob("*.md")):
         add(src.relative_to(root), src.read_bytes())

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse guard: only the MODEL_POLICY.json executor models may run subagents.
 
-Self-contained (stdlib only) because it is copied into installed projects.
+Uses a shared standard-library counter copied into installed projects.
 Exit 0 = allow (silent). Exit 2 = deny (reason on stderr). Fails closed.
 
 It also enforces the executor token budget of MODEL_POLICY.json per phase and per session.
@@ -23,6 +23,8 @@ import json
 import os
 import re
 import sys
+
+from token_usage import REASONING, read_models, state_lock, write_atomic
 
 # Keep this literal identical to scripts/model_policy.py (a test checks parity).
 MODEL_RE = re.compile(r"(?m)^model:[ \t]*(\S+)[ \t]*$")
@@ -92,7 +94,7 @@ def session_usage(transcript_path):
     if not isinstance(transcript_path, str) or not transcript_path.endswith(".jsonl") \
             or not os.path.isfile(transcript_path):
         return None
-    usage, active, seen = {k: 0 for k in FIELDS}, 0, set()
+    usage, active = {k: 0 for k in FIELDS}, 0
     folder = os.path.join(transcript_path[:-len(".jsonl")], "subagents")
     if not os.path.isdir(folder):
         return usage, 0
@@ -107,20 +109,11 @@ def session_usage(transcript_path):
             if not meta.get("finished"):
                 active += 1
         elif name.startswith("agent-") and name.endswith(".jsonl"):
-            with open(path, encoding="utf-8", errors="replace") as handle:
-                for line in handle:
-                    if '"usage"' not in line:
-                        continue
-                    try:
-                        message = json.loads(line).get("message") or {}
-                    except ValueError:
-                        continue
-                    row, key = message.get("usage"), (name, message.get("id"))
-                    if not isinstance(row, dict) or key in seen:
-                        continue
-                    seen.add(key)
-                    for category, field in FIELDS.items():
-                        usage[category] += int(row.get(field) or 0)
+            for counts in read_models(path).values():
+                for category, field in FIELDS.items():
+                    usage[category] += counts[field]
+                if REASONING in counts:
+                    usage[REASONING] = usage.get(REASONING, 0) + counts[REASONING]
     return usage, active
 
 
@@ -144,12 +137,7 @@ def load_state(project):
 
 
 def save_state(project, state):
-    path = os.path.join(project, STATE_REL)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as handle:
-        json.dump(state, handle, indent=2, sort_keys=True)
-    os.replace(tmp, path)
+    write_atomic(os.path.join(project, STATE_REL), state)
 
 
 def phase_used(state):
@@ -157,6 +145,11 @@ def phase_used(state):
 
 
 def check_budget(event, project, policy):
+    with state_lock(os.path.join(project, STATE_REL)):
+        return _check_budget(event, project, policy)
+
+
+def _check_budget(event, project, policy):
     per_phase = limit(policy, "executor_budget_per_phase")
     per_session = limit(policy, "executor_budget_per_session")
     reserve = limit(policy, "executor_budget_reserve_per_active")
@@ -269,6 +262,11 @@ def budget_cli(argv):
         del args[i:i + 2]
     keep = "--keep-if-same" in args
     args = [a for a in args if a != "--keep-if-same"]
+    with state_lock(os.path.join(project, STATE_REL)):
+        return _budget_cli(args, project, keep)
+
+
+def _budget_cli(args, project, keep):
     state, policy = load_state(project), load_policy(project)
     if args == ["status"]:
         used = phase_used(state)
