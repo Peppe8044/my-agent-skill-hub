@@ -1,6 +1,7 @@
 # Reporte de fase NN: <título>
 
 > Plantilla de reporte consolidado de fase. Generar con `python scripts/hub.py report render --data docs/reports/data/PHASE_NN.json` (en proyectos: `.agent-hub/bin/phase_report.py render ...`) y luego `report latest`. Reglas: documento autocontenido y sintético; sin logs completos; sin credenciales, tokens, datos de trabajo ni conversaciones privadas; sin rutas personales innecesarias. Cada prueba se marca como `realizada (pasó)`, `realizada (falló)`, `pendiente` o `no medido`. Nunca afirmar una prueba que no se ejecutó.
+> Para un traspaso breve, usa `"brief_latest": true` en el JSON. LATEST_REPORT.md incluye el resumen ejecutivo y enlaza el reporte completo.
 
 ## 1. Número de fase y objetivo
 Fase NN y objetivo en una o dos frases.

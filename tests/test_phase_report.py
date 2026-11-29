@@ -131,10 +131,15 @@ class PhaseReportTests(unittest.TestCase):
 
     def test_check_detects_drift(self):
         d = self.tmp / "docs"
-        self.write_data(sample(), folder="docs/data")
+        data = sample()
+        data["brief_latest"] = True
+        self.write_data(data, folder="docs/data")
         data_path = d / "data" / "PHASE_04.json"
         self.assertEqual(pr.main(["render", "--data", str(data_path), "--usage-dir", self.no_usage]), 0)
         self.assertEqual(pr.main(["latest", "--dir", str(d)]), 0)
+        latest = (d / "LATEST_REPORT.md").read_text(encoding="utf-8")
+        self.assertIn("[Reporte completo](PHASE_04_REPORT.md)", latest)
+        self.assertNotIn("## 1.", latest)
         check = ["check", "--dir", str(d), "--usage-dir", self.no_usage]
         self.assertEqual(pr.main(check), 0)
         report = d / "PHASE_04_REPORT.md"

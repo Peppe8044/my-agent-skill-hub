@@ -1,0 +1,118 @@
+{
+  "phase": "10.2",
+  "title": "Reducci?n de contexto",
+  "objective": "Reducir al menos 30 % del volumen de instrucciones del n?cleo y preservar las pol?ticas obligatorias.",
+  "brief_latest": true,
+  "executive_summary": [
+    "Alcance completo con copias y plantillas: 33.882 ? 21.203 bytes (?37,42 %), unos 8.470 ? 5.301 tokens.",
+    "Pol?tica JSON id?ntica al interpretarla. Claude importa AGENTS.md y el perfil conserva sus dos skills precargadas.",
+    "La copia Codex de token-budget est? protegida. Las tres copias se conservaron id?nticas. Las dos skills ECC siguen bajo demanda."
+  ],
+  "initial_state": [
+    "Base 66d15f4 en feat/token-optimization, PR 11."
+  ],
+  "final_state": [
+    "N?cleo fuente: 14.821 ? 10.087 bytes (?31,94 %), unos 3.705 ? 2.522 tokens.",
+    "Con copias gestionadas: 29.904 ? 17.817 bytes (?40,42 %), unos 7.476 ? 4.454 tokens.",
+    "Componentes medidos al inicio de Claude: 20.882 ? 9.684 bytes (?53,63 %), unos 5.220 ? 2.421 tokens.",
+    "Estimaciones por bytes UTF-8 con LF ? 4."
+  ],
+  "components": [
+    "AGENTS.md re?ne seguridad, registro, presupuestos y delegaci?n. CLAUDE.md lo importa. El perfil conserva el flujo de trabajo y el registro de ejecuciones.",
+    "La plantilla permite un traspaso breve con enlace al reporte de 19 secciones."
+  ],
+  "files": {
+    "modified": [
+      "AGENTS.md, CLAUDE.md, MODEL_POLICY.json y perfiles orchestrator",
+      "scripts/phase_report.py, tests/test_phase_report.py y templates/PHASE_REPORT.md",
+      "Registros y reportes de fase bajo docs/",
+      "templates/project/TOKEN_METRICS.md",
+      "docs/QUALITY_REPORT.md"
+    ]
+  },
+  "evidence": [
+    "Comparaci?n sem?ntica del JSON con 66d15f4, perfiles sincronizados y copia importada mediante @AGENTS.md.",
+    "Las pruebas del instalador cubren actualizaciones gestionadas y preservaci?n de CLAUDE.md personalizado.",
+    "Sesi?n principal sin medici?n en tiempo real. No hubo ejecutores."
+  ],
+  "risks": [
+    "Claude no se ejecut?. Validaci?n de carga mediante inspecci?n est?tica. Los subm?dulos est?n sin inicializar."
+  ],
+  "decisions": [
+    {
+      "decision": "Importaci?n expl?cita",
+      "why": "Carga el acuerdo com?n en Claude sin duplicar el texto."
+    },
+    {
+      "decision": "ECC bajo demanda",
+      "why": "Se mantiene el registro externo y se documenta un procedimiento local cuando falten las skills."
+    }
+  ],
+  "pending": [
+    "Compactaci?n de token-budget pendiente de permiso de escritura para su copia Codex."
+  ],
+  "github": {
+    "commits": [
+      "Base 66d15f4"
+    ],
+    "prs": [
+      "PR 11"
+    ]
+  },
+  "next_phase": "Traspaso para revisi?n de la fase 10.2.",
+  "commands": [
+    {
+      "cmd": "python scripts/hub.py sync",
+      "result": "Acceso denegado en .agents. Se conservaron las copias originales de token-budget."
+    },
+    {
+      "cmd": "python scripts/hub.py validate",
+      "result": "Pas?. 30 perfiles y 43 skills. Subm?dulos sin inicializar."
+    },
+    {
+      "cmd": "python scripts/hub.py check-docs --base origin/main",
+      "result": "Pas? sobre el historial del PR. WORK_LOG y CHANGELOG revisados tambi?n en el diff local."
+    },
+    {
+      "cmd": "git -c core.safecrlf=false diff --check 66d15f4",
+      "result": "Pas?."
+    },
+    {
+      "cmd": "python scripts/hub.py report check",
+      "result": "Pas?."
+    }
+  ],
+  "tests": [
+    {
+      "name": "python -m unittest discover -s tests -p test_phase_report.py",
+      "status": "passed",
+      "evidence": "12 pruebas"
+    },
+    {
+      "name": "python -m unittest discover -s tests -p test_model_policy.py",
+      "status": "passed",
+      "evidence": "14 pruebas"
+    },
+    {
+      "name": "python -m unittest discover -s tests -p test_project_install.py",
+      "status": "passed",
+      "evidence": "16 pruebas"
+    },
+    {
+      "name": "python -m unittest discover -s tests -p test_bootstrap.py",
+      "status": "passed",
+      "evidence": "7 pruebas"
+    },
+    {
+      "name": "python -m unittest discover -s tests",
+      "status": "passed",
+      "evidence": "159 pruebas. Se corrigi? la cabecera de Run report que detectaron validate y la primera ejecuci?n."
+    }
+  ],
+  "problems": [
+    {
+      "problem": "La primera ejecuci?n fall? en dos pruebas de bootstrap por la cabecera del perfil",
+      "solution": "Se restaur? la cabecera contractual y se repitieron la suite y las pruebas de bootstrap."
+    }
+  ]
+}

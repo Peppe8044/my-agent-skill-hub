@@ -228,3 +228,13 @@ Se consolidaron las evidencias en una rama local separada. PR draft pendiente de
 - Base `a9d1650b434e28992a90b7f917898b40e9fde91b`. `tests/test_external_install.py` copia el módulo obligatorio al Hub sintético. `scripts/hooks_manager.py` usa la primera ruta del registro para identificar y ejecutar el guard. El resultado 0/0 provenía de ejecutar el módulo de soporte. Se conservaron las aserciones y la política del guard.
 - `python -m unittest tests.test_external_install tests.test_hooks_manager` aprobó 30 pruebas. `python -m unittest discover -s tests` aprobó 159. `python scripts/hub.py validate` pasó con las comprobaciones externas omitidas por submódulos sin inicializar. `python scripts/hub.py report check` y `git diff --check` pasaron. El chequeo adicional `check-docs --base origin/main` quedó sin verificar porque falta esa referencia local.
 - Changelog e informe 10.1 actualizados con un addendum breve y copia regenerada en `LATEST_REPORT.md`. Consumo de sesión no medido. Pendiente que el mantenedor publique los cambios en la rama del PR.
+
+## 2026-11-29 ? Fase 10.2, PR 11
+
+Reducir instrucciones repetidas en AGENTS.md, CLAUDE.md, MODEL_POLICY.json y ambos perfiles orchestrator. La pol?tica JSON conserva sus valores. La importaci?n expl?cita carga el acuerdo en Claude. Los perfiles conservan su contrato de ejecuci?n y precarga. El instalador existente resuelve conflictos mediante su manifiesto y conserva archivos personalizados.
+
+La reducci?n en fuentes es 14.821 ? 10.087 bytes UTF-8 con LF, un 31,94 %. Con copias y plantillas, 33.882 ? 21.203 bytes, un 37,42 %. El arranque de Claude para los componentes medidos baja de 20.882 a 9.684 bytes, un 53,63 %. Estimaci?n de tokens por bytes ? 4. Consumo de sesi?n no medido. Sin ejecutores.
+
+El comando `python scripts/hub.py sync` encontr? la copia Codex protegida. Se conservaron sincronizadas las tres copias existentes de token-budget. ECC no est? inicializado. Se mantuvieron las referencias bajo demanda y se a?adi? un procedimiento local para medici?n y compacci?n. Se revisaron seguridad, presupuestos, autorizaci?n de excepciones y manejo de reportes privados.
+
+La plantilla y el generador admiten un traspaso breve opcional. El reporte de fase registra pruebas, limitaciones y evidencia. Para verificar o revertir, compare contra 66d15f4, mantenga juntas las copias gestionadas y regenere el reporte y el traspaso. Responsable del siguiente paso: revisi?n del PR 11.

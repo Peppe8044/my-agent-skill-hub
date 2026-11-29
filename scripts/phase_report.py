@@ -231,6 +231,16 @@ def lf(text):
 
 
 def latest_text(path):
+    data_path = path.parent / "data" / path.with_suffix(".json").name.replace("_REPORT.json", ".json")
+    if data_path.is_file():
+        data = load(data_path)
+        if data.get("brief_latest"):
+            summary = f"# Fase {data['phase']} ? {data['title']}\n\n" + bullets(data.get("executive_summary"))
+            summary += f"\n\n[Reporte completo]({path.name})\n"
+            findings = privacy_findings(summary)
+            if findings:
+                raise PrivacyError(findings)
+            return summary
     return f"Copia de {path.name}\n\n" + path.read_bytes().decode("utf-8")
 
 

@@ -89,3 +89,8 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - HUB-007: project MCP defaults, approved external skill installation and diagnostics.
 
 - HUB-008: one-command bootstrap, local diagnostics and verified launcher.
+
+## Fase 10.2 ? Reducci?n de contexto
+
+- Claude carga el acuerdo com?n desde CLAUDE.md. El perfil orquestador mantiene dos skills precargadas y concentra sus instrucciones en la planificaci?n, revisi?n y entrega.
+- Los reportes pueden generar un LATEST_REPORT.md breve a partir del resumen ejecutivo.
