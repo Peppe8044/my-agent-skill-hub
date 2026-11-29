@@ -28,7 +28,15 @@
     },
     "OpenViking": {
       "state": "requires-provider-and-isolated-server",
-      "docs": "https://docs.openviking.ai/en/getting-started/04-setup-for-agent"
+      "docs": "https://docs.openviking.ai/en/getting-started/04-setup-for-agent",
+      "installed_runtime_provenance": {
+        "evidence": "docs/reports/PHASE_09_4_REPORT.md",
+        "source": "https://github.com/volcengine/OpenViking",
+        "release": "0.5.6",
+        "commit": "831ad81f5838d3502812a48bbec2e1d2930ed13c",
+        "wheel": "openviking-0.5.6-cp310-abi3-win_amd64.whl",
+        "sha256": "e1aa5dad55c777600539111c976211575a466c1b00424089ce0ad5dba5402105"
+      }
     },
     "ECC": {
       "state": "requires-local-plugin-review",

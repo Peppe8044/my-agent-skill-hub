@@ -206,3 +206,32 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
   - `python -m unittest discover -s tests` → Ran 154 tests, OK.
   - `python scripts/hub.py validate` → PASS.
 - **Ejecución:** orchestrator (self), cambio de pocas líneas; ejecutores: ninguno (0 tokens). Riesgo bajo-medio (lanzador; sin cambios en hooks ni en la política): verificación por diff y pruebas focalizadas.
+
+## 2026-11-29 — Fase 9.3: OpenViking local
+
+- Se registraron las pruebas aportadas por el mantenedor y se verificaron por lectura las versiones instaladas. La atestación del wheel de PyPI identifica un commit de publicación diferente del pin solicitado.
+- El alcance y el plan quedaron en `PROJECT_BRIEF.md` y `TASK_PLAN.md`. La revisión de controles y condiciones de reanudación quedó en `docs/SECURITY_REVIEW.md`. Se actualizó el changelog y se generaron el JSON, el informe de fase y el puntero de traspaso bajo `docs/reports/`.
+- `report render`, `report latest` y `report check` correctos. `hub.py validate` pasó con verificaciones de submódulos externos y ECC omitidas por falta de inicialización. `git diff --check` pasó. Suite funcional y A/B pendientes. Sin ejecutores. Consumo del orquestador sin medir.
+- El mantenedor debe conciliar pin y artefacto. Luego corresponde cerrar los controles de ejecución antes de integrar y medir. Los cambios de esta entrega se limitan a documentación.
+
+## 2026-11-29 — Fase 9.4: procedencia de OpenViking
+
+- Decisión CONDICIONAL. Se cotejaron tag, atestación publicada y SHA-256 del wheel. Los 1.841 archivos cotejados coincidieron con el laboratorio. El pin actual contiene 111 commits posteriores. OSV devolvió un aviso para Scrapy entre 326 distribuciones consultadas.
+- Se registró el candidato en `registry/integrations.json`. La revisión, los comandos para aplicar y revertir el gitlink y el informe quedaron en `docs/SECURITY_REVIEW.md`, `docs/EXTERNAL_INTEGRATIONS.md` y `docs/reports/`. El sandbox mantiene el Git principal de solo lectura.
+- `hub.py validate` pasó con verificaciones externas omitidas por falta de inicialización. `report render`, `report latest`, `report check` y `git diff --check` pasaron. No se repitieron pruebas funcionales. Sin subagentes y con consumo de sesión no medido.
+- El mantenedor puede aplicar el pin sin reinstalar. La activación queda pendiente del aviso de Scrapy y de los controles efectivos de autenticación, ACL, aislamiento y red.
+
+## 2026-11-29 — Fase 9.5: seguridad del piloto OpenViking
+
+- Decisión CONDICIONAL. La revisión de Scrapy excluye exposición en el flujo acotado. La configuración actual seleccionaría dev y las ACL heredadas incluyen entradas Allow adicionales. El perímetro de red sigue pendiente de prueba.
+- Se mantuvo el gitlink, se registró por separado la procedencia del runtime y se excluyó el Git temporal de futuros commits ordinarios. Se actualizaron la revisión y el reporte y se preparó el protocolo de aislamiento y A/B.
+- Se contrastaron Git, lecturas estáticas de código, configuración y ACL. `hub.py validate`, `report render`, `report latest`, `report check` y `git diff --check` correctos. Validación externa omitida por submódulos sin inicializar. Sin arranque ni pruebas funcionales. El mantenedor puede verificar precondiciones antes de ejecutar el protocolo.
+
+## 2026-11-29 — Fase 9.6: piloto controlado
+
+- BLOQUEADO. La comprobación detectó dos interfaces Ethernet activas y no se pudo acreditar una VM aislada. El arranque estándar de 0.5.6 inicializa MCP. OpenViking permaneció detenido.
+- Se preparó un bloque PowerShell para una VM, se registraron resultados por control y se generó el informe. `report render`, `report latest`, `report check` y `git diff --check` correctos. Pruebas HTTP y A/B pendientes. Consumo del orquestador sin medir.
+
+## Checkpoint final ? 2026-11-29
+
+Se consolidaron las evidencias en una rama local separada. PR draft pendiente de autenticaci?n GitHub.

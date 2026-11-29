@@ -1,0 +1,125 @@
+{
+  "phase": "9.3",
+  "title": "OpenViking local y eficiencia de contexto",
+  "objective": "Evaluar OpenViking como capacidad opt-in del Hub y medir si la recuperación documental reduce el contexto al menos 50 % con cobertura completa.",
+  "executive_summary": [
+    "Se registró la validación previa del mantenedor y se inspeccionaron metadatos y controles estáticos.",
+    "La publicación de PyPI está asociada a un commit distinto del pin. Integración y A/B detenidos según el criterio de la fase."
+  ],
+  "initial_state": [
+    "Laboratorio existente en %LOCALAPPDATA%/AgentHub/labs/openviking/.venv, con configuración ov.conf en el directorio del laboratorio."
+  ],
+  "final_state": [
+    "Laboratorio intacto. El Hub conserva su comportamiento y el reporte registra las condiciones de reanudación."
+  ],
+  "components": [
+    "Revisión de procedencia, dependencias, licencia y controles de ejecución.",
+    "Plan de integración y protocolo A/B pendientes de ejecución."
+  ],
+  "files": {
+    "created": [
+      "PROJECT_BRIEF.md",
+      "TASK_PLAN.md",
+      "docs/SECURITY_REVIEW.md",
+      "docs/reports/data/PHASE_09_3.json",
+      "docs/reports/PHASE_09_3_REPORT.md"
+    ],
+    "modified": [
+      "docs/WORK_LOG.md",
+      "docs/CHANGELOG.md",
+      "docs/reports/LATEST_REPORT.md"
+    ]
+  },
+  "versions": [
+    "Windows 11, Python 3.13.15, uv y RTX 3060 de 12 GB, según el mantenedor. Python 3.13.15 también confirmado en la sesión.",
+    "METADATA local: OpenViking 0.5.6, SDK 0.1.21 y LiteLLM 1.103.10. Se contaron 326 distribuciones."
+  ],
+  "commands": [
+    {
+      "cmd": "python --version",
+      "result": "Python 3.13.15"
+    },
+    {
+      "cmd": "git ls-remote https://github.com/volcengine/OpenViking.git refs/tags/v0.5.6 refs/tags/v0.5.6^{}",
+      "result": "falló por Schannel SEC_E_NO_CREDENTIALS. Se consultó la atestación pública por navegador."
+    },
+    {
+      "cmd": "python scripts/hub.py report render --data docs/reports/data/PHASE_09_3.json",
+      "result": "genera el informe"
+    },
+    {
+      "cmd": "python scripts/hub.py report latest",
+      "result": "actualiza el puntero de traspaso"
+    },
+    {
+      "cmd": "python scripts/hub.py report check",
+      "result": "correcto"
+    },
+    {
+      "cmd": "python scripts/hub.py validate",
+      "result": "PASS. Verificaciones de submódulos externos y entradas ECC omitidas por falta de inicialización."
+    }
+  ],
+  "tests": [
+    {
+      "name": "Compatibilidad de dependencias",
+      "status": "passed",
+      "evidence": "Mantenedor, uv pip check, 326 dependencias. No repetido."
+    },
+    {
+      "name": "Doctor, health y persistencia",
+      "status": "passed",
+      "evidence": "Mantenedor, precarga de BGE-M3, servidor 127.0.0.1:1933, persistencia tras reinicio y puerto liberado. No repetido."
+    },
+    {
+      "name": "Recuperación sintética",
+      "status": "passed",
+      "evidence": "Mantenedor, tres documentos, Top-1 3/3, búsquedas de 3.36 s, 0.143 s y 0.055 s. SDK HTTP devuelve diccionarios. OPENVIKING_RETRIEVAL_OK y TEST_EXIT_CODE=0. No repetido."
+    },
+    {
+      "name": "Equivalencia con el pin",
+      "status": "pending",
+      "evidence": "Commit de publicación distinto. Equivalencia de código y artefacto instalado sin acreditar."
+    },
+    {
+      "name": "A/B documental y consumo local",
+      "status": "pending",
+      "evidence": "Sin ejecución. Tokens estimados, documentos, exactitud, cobertura, latencia, consumo local y reducción porcentual sin medir."
+    }
+  ],
+  "evidence": [
+    "Mantenedor: Ollama en http://127.0.0.1:11434, BGE-M3 con 1024 dimensiones y 100 % GPU, Qwen3.5:4b hasta 63.55 tokens/s de salida.",
+    "[PyPI 0.5.6](https://pypi.org/project/openviking/0.5.6/) consigna el commit de publicación 831ad81f5838d3502812a48bbec2e1d2930ed13c para el sdist y el wheel Windows x64."
+  ],
+  "risks": [
+    "[Revisión de seguridad](../SECURITY_REVIEW.md). Procedencia, avisos transitivos, autenticación efectiva, ACL, aislamiento y tráfico local aún por verificar."
+  ],
+  "decisions": [
+    {
+      "decision": "Detener la ejecución del piloto",
+      "why": "La procedencia requerida no se acreditó. Se conservó la evidencia disponible sin repetir las pruebas previas."
+    }
+  ],
+  "duration": "No medida.",
+  "problems": [
+    {
+      "problem": "Pin externo 600babf130a8dcb1b2ec811e8211c582ca0ae83b distinto del commit de publicación",
+      "solution": "Se documentó la diferencia y se dejó pendiente conciliar el pin y verificar el artefacto instalado."
+    }
+  ],
+  "pending": [
+    "Comandos opt-in, ciclo de vida seguro, precarga, almacenamiento por proyecto, indexación incremental y recuperación L0/L1/L2.",
+    "A/B, con la misma lista de documentos públicos del Hub, cinco consultas y rúbrica de hechos esperados. Medir exactitud de afirmaciones, cobertura de hechos requeridos, fuentes únicas, latencia y CPU/RAM/GPU/VRAM local. Estimar tokens con el mismo método en A y B. Calcular 100 × (1 − tokens B / tokens A) y exigir al menos 50 % sin pérdida de hechos requeridos.",
+    "Consumo del orquestador y costo de esta sesión sin medir. Sin ejecutores ni Claude. Cuota real de Claude/Codex pendiente de una medición posterior en clientes."
+  ],
+  "authorizations": [
+    "El mantenedor debe confirmar qué artefacto y revisión se fijarán tras resolver la diferencia de procedencia."
+  ],
+  "github": {
+    "links": [
+      "[Commit fijado](https://github.com/volcengine/OpenViking/commit/600babf130a8dcb1b2ec811e8211c582ca0ae83b)",
+      "[Release 0.5.6](https://github.com/volcengine/OpenViking/releases/tag/v0.5.6)"
+    ]
+  },
+  "next_phase": "Conciliar procedencia y validar controles antes de ejecutar el piloto. Si se revierte esta entrega, retirar los cambios documentales de la fase y regenerar el puntero con report latest."
+}
