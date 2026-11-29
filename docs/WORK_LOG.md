@@ -206,3 +206,11 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
   - `python -m unittest discover -s tests` → Ran 154 tests, OK.
   - `python scripts/hub.py validate` → PASS.
 - **Ejecución:** orchestrator (self), cambio de pocas líneas; ejecutores: ninguno (0 tokens). Riesgo bajo-medio (lanzador; sin cambios en hooks ni en la política): verificación por diff y pruebas focalizadas.
+
+### 2026-11-28 — Fase 7 — Evaluación de Godot MCP
+
+- Se verificó la base de `feat/godot-mcp-integration` contra `origin/main` y se revisaron cuatro candidatos en copias temporales.
+- Se detuvo la integración por los avisos altos y críticos de los lockfiles de Sods2 y Fulviuus. La comparación, las revisiones fijadas para la evaluación y el plan para retomar quedaron en [GODOT_MCP_REVIEW.md](GODOT_MCP_REVIEW.md).
+- Godot Steam 4.7.2 ejecutó la escena 2D temporal con su nodo y script, devolvió código 0 y emitió `PHASE7_HEADLESS_OK`. Las llamadas MCP quedan pendientes.
+- `python scripts/hub.py validate` pasó con advertencias por submódulos sin inicializar. `python -m unittest discover -s tests` pasó las 154 pruebas. `python scripts/hub.py report check` y `git diff --check` pasaron.
+- Se añadió el informe determinista de fase y se actualizó el puntero al último informe. El trabajo de implementación y el PR funcional quedan pendientes hasta aprobar una revisión segura.
