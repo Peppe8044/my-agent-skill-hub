@@ -27,3 +27,9 @@
 - [ ] Actualizar el PR #7 sobre la rama del #6 y comprobar sus checks.
 - [ ] Demostrar la parada real del motor en Windows con verificación de identidad y los tres listeners cerrados.
 - [ ] Con la parada segura y CI verificadas, fusionar primero #6, retargetear #7 a `main` y verificar los checks del nuevo destino.
+
+## Fase 6.4
+
+- [x] Confirmar HEAD, estado inicial y gitlink. Leer en GitHub los archivos fijados de Compose y la ruta de parada.
+- [x] Registrar evidencia Windows previa, hallazgos de seguridad, recuperación del incidente y reconciliación en un clon paralelo.
+- [ ] Ejecutar revisión independiente con el perfil autorizado y resolver los hallazgos de parada antes de preparar la fusión.

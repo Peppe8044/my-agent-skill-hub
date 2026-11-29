@@ -263,3 +263,11 @@ Se incorporó el lanzador de Codex, se deshabilitó por defecto el MCP independi
 La fase reutilizó la evidencia de conectividad aprobada. Pasaron 53 pruebas focalizadas, el validador, la compilación de Python y el control de diferencias. CIM sigue denegado y el apagado del motor vivo queda pendiente. La secuencia de fusión se documenta en el [reporte de fase](reports/PHASE_06_3_REPORT.md). Sesión principal sin medición de tokens y sin ejecutores.
 
 CI del PR #6 verificada en `e6a9471`. El push de Git falló por autenticación y `codex_apps` requiere una aprobación no disponible para escribir. Se entrega `docs/patches/phase-6.3-pr7.bundle` para publicar el candidato y verificar la CI del PR #7.
+
+## Fase 6.4 — 2026-11-28
+
+Desde el clon limpio en `c469c9a`, se verificaron el gitlink, la referencia local de seguimiento y la ascendencia de `e6a9471`. Se consultó únicamente código fijado del proveedor en GitHub. `SECURITY_REVIEW.md` registra la evidencia de identidad, parada, aislamiento y entorno. `EXCEPTIONS.md` conserva el bloqueo de la revisión independiente. `CODEX_RECOVERY.md` recoge la recuperación observada y la reconciliación en clon paralelo. Se actualizaron el brief, el plan y los reportes de fase.
+
+`python scripts/hub.py validate` pasó, con verificaciones de registros externos omitidas por falta de inicialización de submódulos. `git diff --check` pasó. El reporte 6.4 coincide con su JSON y `LATEST_REPORT.md` con el reporte generado. Se reutilizaron las 181 pruebas generales, las 16 focalizadas, CI de ambos PR y la parada Windows aportados por el mantenedor. Consumo de la sesión principal no medido. Cero ejecutores.
+
+El mantenedor conserva el original intacto. La reconciliación queda preparada como procedimiento. La preparación de la fusión queda pendiente de corregir y verificar los hallazgos de parada y obtener revisión independiente.

@@ -14,3 +14,7 @@ Habilitar GitHub, ClickUp y Context7 en Codex para proyectos de perfil `full`, y
 # Cierre de la fase 6.3
 
 Los mantenedores de Codex usan GitHub mediante `codex_apps` por defecto. El modo Windows alternativo permite usar un PAT DPAPI ya existente y requiere activación explícita. La entrega conserva las integraciones de Claude y exige CI y evidencia de parada segura de Agent Memory antes de fusionar.
+
+## Fase 6.4
+
+Consolidar el cierre desde el clon limpio de PR #7. El mantenedor necesita evidencia verificable de la parada, revisión independiente antes de fusionar, y una vía de recuperación que conserve archivos locales, parches y runtime compilado del original. El alcance es documental y de revisión estática, con evidencia funcional previa y sin cambios al original.
