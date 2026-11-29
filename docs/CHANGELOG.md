@@ -1,5 +1,9 @@
 # Changelog del hub
 
+## Unreleased — fase 8 (2026-11-28)
+
+- Perfil opt-in Godot pixel art con CLI Python para dibujar, montar y validar PNG RGBA, ejemplo original y prueba de importación headless.
+
 ## Unreleased — corrección del lanzador (2026-11-28)
 - `launch` valida el hub central con `hub.validate` en lugar de exigir `.agent-hub/manifest.json`; los proyectos instalados mantienen la validación del manifiesto. Si `start-phase` falla, no se inicia Claude.
 

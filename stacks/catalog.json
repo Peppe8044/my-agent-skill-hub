@@ -1,5 +1,23 @@
 [
   {
+    "id": "godot-pixel-art",
+    "kind": [
+      "cli",
+      "existing"
+    ],
+    "tags": [
+      "godot",
+      "pixel-art",
+      "sprite",
+      "png"
+    ],
+    "summary": "Opt-in Godot pixel art toolchain. See tools/pixel-art/README.md for the local Python/Pillow CLI and optional LibreSprite editor.",
+    "tradeoffs": [
+      "Reproducible RGBA PNGs and headless import checks",
+      "Requires explicit project-local setup"
+    ]
+  },
+  {
     "id": "web-typescript",
     "kind": [
       "web",

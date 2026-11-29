@@ -1,5 +1,13 @@
 # QUALITY_REPORT — my-agent-skill-hub
 
+## Fase 8 — Pixel art
+
+- `sprites.py render`, `pack` y `validate` con Pillow 13.0.0 aprobaron para la demo. La tira tiene cuatro cuadros distintos y el sprite regenerado coincide byte a byte.
+- La CLI rechazó RGB, RGBA opaco, una celda vacía, geometría incorrecta y un archivo inválido.
+- Godot headless devolvió 0 en importación y carga, produjo dos archivos CTEX y emitió `PIXEL_ART_OK`. La sesión informó errores al consultar certificados y al acceder a user://, ajenos a la comprobación de texturas.
+- `python -m py_compile tools/pixel-art/sprites.py`, `git diff --check`, `python scripts/hub.py validate` y `python -m unittest tests.test_hub tests.test_phase_report` aprobaron. 21 tests. El validador omitió hashes externos y hooks ECC porque faltan submódulos.
+- La exportación de LibreSprite 1.3 quedó bloqueada. Se verificaron versión, ayuda, origen y hash del ZIP. La herramienta valida entradas PNG, exige dimensiones acotadas y sustituye las salidas de forma atómica. La suite completa y el análisis externo de dependencias no se ejecutaron.
+
 ## Fase 4 — ECC selectivo, hooks, presupuesto de tokens e informes (rama `feat/ecc-hooks-integration`)
 
 - **Pruebas:**
