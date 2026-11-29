@@ -1,5 +1,5 @@
-# Fase 10.2 ? Reducci?n de contexto
+# Fase 10.3 — Control de presupuesto
 
-Usuarios: colaboradores Codex y Claude del hub y proyectos instalados. Reducir al menos 30 % del volumen de instrucciones del n?cleo frente a 66d15f4. Conservar seguridad, pol?tica de modelos, presupuestos, precarga y conflictos del instalador. Comparar bytes UTF-8 con LF y estimar tokens por bytes ? 4. Validar con las pruebas y controles del repositorio.
+Colaboradores del hub y proyectos instalados. PR 11, base 93a9c01. Controlar la admisión de ejecutores mediante uso observado, reservas persistentes y límites de fase, sesión y perfil. Registrar alertas, checkpoint y consumo por rol.
 
-Fase limitada al PR 11. Sin dependencias nuevas, ejecuci?n de Claude, servicios, OpenViking, publicaci?n, fusi?n ni fase 10.3. Los riesgos principales son perder reglas por importaci?n y sobrescribir personalizaciones.
+Conservar límites históricos y controles de seguridad. El objetivo de 5.000 tokens de entrada sin caché más salida se registra solo con evidencia. Riesgos principales: carreras entre hooks, eventos faltantes y consumo posterior a la admisión. Sin Claude, subagentes, dependencias, servicios, publicación, fusión ni fase 10.4.

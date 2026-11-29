@@ -4,11 +4,9 @@
 Uses a shared standard-library counter copied into installed projects.
 Exit 0 = allow (silent). Exit 2 = deny (reason on stderr). Fails closed.
 
-It also enforces the executor token budget of MODEL_POLICY.json per phase and per session.
-Usage is read from this session's subagent transcripts (input, output, cache creation and
-cache read, each message once) and persisted per phase in .agent-hub/budget/state.json, so
-a new session does not reset the phase. Limitation: the check runs before each delegation;
-an executor that is already running cannot be stopped by a hook and may exceed the budget.
+Enforces admission against phase, session and per-profile executor budgets.
+Reservations and transcript reconciliation share the project ledger lock.
+Already-running agents can exceed their budgets between hook events.
 
 Every delegation must target a project agent (.claude/agents) that preloads the mandatory
 skills (MODEL_POLICY.json mandatory_agent_skills, token-budget always included) and whose
@@ -17,10 +15,12 @@ Missing or invalid policy values fall back to the central defaults below (fallba
 MODEL_POLICY.json is the single source of truth), so an outdated project stays protected.
 
 Budget CLI: model_guard.py --budget status | start-phase ID [--keep-if-same] |
-            authorize-recovery N   [--project PATH]
+            authorize-recovery N | release-pending SESSION PROFILE [--project PATH]
 """
+import glob
 import json
 import os
+from pathlib import Path
 import re
 import sys
 
@@ -36,7 +36,8 @@ FIELDS = {"input": "input_tokens", "output": "output_tokens",
           "cache_creation": "cache_creation_input_tokens", "cache_read": "cache_read_input_tokens"}
 DEFAULT_WEIGHTS = {"input": 1.0, "output": 1.0, "cache_creation": 1.0, "cache_read": 0.1}
 DEFAULT_LIMITS = {"executor_budget_per_phase": 50000, "executor_budget_per_session": 50000,
-                  "executor_budget_reserve_per_active": 10000, "max_parallel_agents": 2}
+                  "executor_budget_reserve_per_active": 10000, "executor_budget_per_agent": 50000,
+                  "default_parallel_agents": 1, "max_parallel_agents": 2}
 MAX_PARALLEL_CAP = 2
 REQUIRED_SKILL = "token-budget"
 SKILLS_RE = re.compile(r"(?m)^skills:[ \t]*\n((?:[ \t]+-[ \t]*\S+[ \t]*(?:\n|$))+)")
@@ -89,32 +90,51 @@ def load_policy(project):
 
 
 # ------------------------------------------------------------------ budget ledger
-def session_usage(transcript_path):
-    """(usage by category, executors still running) for this session, or None if unmeasurable."""
+def session_usage(transcript_path, record, weights):
+    """Reconcile reservations against new agent IDs and retain known counts."""
     if not isinstance(transcript_path, str) or not transcript_path.endswith(".jsonl") \
             or not os.path.isfile(transcript_path):
-        return None
-    usage, active = {k: 0 for k in FIELDS}, 0
+        return False
+    agents = record.setdefault("agents", {})
+    pending = record.setdefault("pending", [])
+    completed = set(record.get("completed", []))
     folder = os.path.join(transcript_path[:-len(".jsonl")], "subagents")
-    if not os.path.isdir(folder):
-        return usage, 0
-    for name in sorted(os.listdir(folder)):
-        path = os.path.join(folder, name)
-        if name.startswith("agent-") and name.endswith(".meta.json"):
-            try:
-                with open(path, encoding="utf-8") as handle:
-                    meta = json.load(handle)
-            except (OSError, ValueError):
-                meta = {}
-            if not meta.get("finished"):
-                active += 1
-        elif name.startswith("agent-") and name.endswith(".jsonl"):
-            for counts in read_models(path).values():
-                for category, field in FIELDS.items():
-                    usage[category] += counts[field]
-                if REASONING in counts:
-                    usage[REASONING] = usage.get(REASONING, 0) + counts[REASONING]
-    return usage, active
+    stems = {os.path.splitext(path)[0].removesuffix(".meta")
+             for path in glob.glob(os.path.join(folder, "agent-*"))
+             if path.endswith((".jsonl", ".meta.json"))}
+    for stem in sorted(stems):
+        agent_id = os.path.basename(stem)[len("agent-"):]
+        try:
+            with open(stem + ".meta.json", encoding="utf-8") as handle:
+                meta = json.load(handle)
+        except (OSError, ValueError):
+            meta = {}
+        agent = agents.get(agent_id, {})
+        profile = record.get("reported_profiles", {}).get(agent_id) or meta.get("agentType") or agent.get("profile")
+        if not isinstance(profile, str) or not SAFE_NAME.fullmatch(profile):
+            profile = None
+        if profile in pending and not agent.get("profile"):
+            pending.remove(profile)
+        active = agent_id not in completed and not meta.get("finished", not agent.get("active", True))
+        models = read_models(stem + ".jsonl") if os.path.isfile(stem + ".jsonl") else {}
+        agents[agent_id] = {"profile": profile, "active": active,
+                            "models": models or agent.get("models", {})}
+    usage = {k: 0 for k in FIELDS}
+    for agent in agents.values():
+        counts = {}
+        for model in agent["models"].values():
+            for category, field in FIELDS.items():
+                counts[category] = counts.get(category, 0) + model[field]
+            if REASONING in model:
+                counts[REASONING] = counts.get(REASONING, 0) + model[REASONING]
+        for category, value in counts.items():
+            usage[category] = usage.get(category, 0) + value
+        agent["weighted"] = weighted(counts, weights)
+    total = weighted(usage, weights)
+    if total >= record.get("weighted", 0):
+        record["usage"], record["weighted"] = usage, total
+    record["main"] = read_models(transcript_path) or record.get("main", {})
+    return True
 
 
 def weighted(usage, weights):
@@ -125,10 +145,10 @@ def load_state(project):
     try:
         with open(os.path.join(project, STATE_REL), encoding="utf-8") as handle:
             state = json.load(handle)
-    except (OSError, ValueError):
+    except FileNotFoundError:
         state = {}
     if not isinstance(state, dict):
-        state = {}
+        raise ValueError("invalid budget state")
     state.setdefault("phase", "unassigned")
     state.setdefault("sessions", {})
     state.setdefault("recovery_delegations", 0)
@@ -149,51 +169,140 @@ def check_budget(event, project, policy):
         return _check_budget(event, project, policy)
 
 
-def _check_budget(event, project, policy):
-    per_phase = limit(policy, "executor_budget_per_phase")
-    per_session = limit(policy, "executor_budget_per_session")
-    reserve = limit(policy, "executor_budget_reserve_per_active")
-    max_parallel = limit(policy, "max_parallel_agents")
+def budget_weights(policy):
     weights = policy.get("budget_weights")
-    if not isinstance(weights, dict) or set(weights) != set(FIELDS):
-        weights = DEFAULT_WEIGHTS
+    return weights if isinstance(weights, dict) and set(weights) == set(FIELDS) else DEFAULT_WEIGHTS
+
+
+def refresh(state, policy):
+    for record in state["sessions"].values():
+        session_usage(record.get("transcript"), record, budget_weights(policy))
+
+
+def slots(record):
+    return len(record.get("pending", [])) + sum(a["active"] for a in record.get("agents", {}).values())
+
+
+def reserved(record, reserve, profile=None):
+    pending = record.get("pending", [])
+    return reserve * (len(pending) if profile is None else pending.count(profile)) + sum(
+        max(0, reserve - agent["weighted"])
+        for agent in record.get("agents", {}).values()
+        if agent["active"] and (profile is None or agent["profile"] in (None, profile))
+    )
+
+
+def profile_used(record, profile):
+    return sum(a["weighted"] for a in record.get("agents", {}).values() if a["profile"] == profile)
+
+
+def thresholds(record, key, used, cap):
+    marks = record.setdefault("thresholds", {}).setdefault(key, {})
+    notices = []
+    for percent in (50, 75, 90):
+        if used * 100 >= cap * percent and str(percent) not in marks:
+            marks[str(percent)] = {"used": used, "limit": cap}
+            action = "checkpoint: record progress and remaining work" if percent == 90 else "alert"
+            notices.append(f"Budget {key} {percent}% {action} ({used}/{cap} weighted tokens).")
+    return notices
+
+
+def budget_notices(state, policy):
+    notices = thresholds(state, "phase", phase_used(state), limit(policy, "executor_budget_per_phase"))
+    for record in state["sessions"].values():
+        notices += thresholds(record, "session", record.get("weighted", 0),
+                              limit(policy, "executor_budget_per_session"))
+        for profile in sorted({a["profile"] for a in record.get("agents", {}).values() if a["profile"]}):
+            notices += thresholds(record, f"agent {profile}", profile_used(record, profile),
+                                  limit(policy, "executor_budget_per_agent"))
+    return notices
+
+
+def session_record(event, state):
+    transcript = event.get("transcript_path")
+    session_id = event.get("session_id")
+    if not session_id and isinstance(transcript, str):
+        session_id = os.path.basename(transcript).removesuffix(".jsonl")
+    if not isinstance(session_id, str) or not session_id:
+        raise ValueError("missing session identifier")
+    if any(session_id in entry.get("session_ids", []) for entry in state["history"]):
+        raise ValueError("session belongs to an archived phase")
+    record = state["sessions"].setdefault(session_id, {})
+    if isinstance(transcript, str) and os.path.isfile(transcript):
+        record["transcript"] = transcript
+    return record
+
+
+def _check_budget(event, project, policy):
     state = load_state(project)
-    measured = session_usage(event.get("transcript_path"))
-    if measured is None:
-        if int(state.get("recovery_delegations") or 0) > 0:
-            state["recovery_delegations"] = int(state["recovery_delegations"]) - 1
-            save_state(project, state)
-            return 0
-        return deny("cannot measure executor token usage for this session (no readable transcript); "
-                    "delegation blocked until the user authorizes recovery with "
-                    "`python scripts/hub.py budget authorize-recovery 1` (MODEL_POLICY.json)")
-    usage, active = measured
-    session_id = str(event.get("session_id") or os.path.basename(event["transcript_path"])[:-len(".jsonl")])
-    session_total = weighted(usage, weights)
-    # Earlier sessions of this phase keep counting: refresh them from their transcripts when they
-    # still exist (their executors may have kept spending after their last delegation).
-    for other, record in state["sessions"].items():
-        if other != session_id and isinstance(record, dict) and record.get("transcript"):
-            again = session_usage(record["transcript"])
-            if again is not None:
-                record["usage"], record["weighted"] = again[0], weighted(again[0], weights)
-    state["sessions"][session_id] = {"usage": usage, "weighted": session_total,
-                                     "transcript": event["transcript_path"]}
+    record = session_record(event, state)
+    refresh(state, policy)
+    notices = budget_notices(state, policy)
     save_state(project, state)
-    if active >= max_parallel:
-        return deny("%d executors still running; max_parallel_agents is %d (MODEL_POLICY.json)"
-                    % (active, max_parallel))
-    needed = reserve * (active + 1)
-    if session_total + needed > per_session:
-        return deny("executor token budget for this session exhausted: %d used + %d reserved > %d "
-                    "(MODEL_POLICY.json executor_budget_per_session); stop delegating and report progress"
-                    % (session_total, needed, per_session))
-    total = phase_used(state)
-    if total + needed > per_phase:
-        return deny("executor token budget for phase %s exhausted: %d used + %d reserved > %d "
-                    "(MODEL_POLICY.json executor_budget_per_phase); stop delegating and report progress"
-                    % (state["phase"], total, needed, per_phase))
+
+    max_parallel = min(limit(policy, "default_parallel_agents"), limit(policy, "max_parallel_agents"))
+    total_slots = sum(slots(r) for r in state["sessions"].values())
+    notice_text = " ".join(notices)
+    prefix = notice_text + " " if notices else ""
+    if total_slots >= max_parallel:
+        return deny(prefix + "max_parallel_agents admission limit %d reached (MODEL_POLICY.json); %d active or pending"
+                    % (max_parallel, total_slots))
+
+    reserve = limit(policy, "executor_budget_reserve_per_active")
+    profile = event["tool_input"]["subagent_type"]
+    limits = (
+        ("session", record.get("weighted", 0), reserved(record, reserve), "executor_budget_per_session"),
+        ("phase " + state["phase"], phase_used(state), sum(reserved(r, reserve) for r in state["sessions"].values()),
+         "executor_budget_per_phase"),
+        ("agent " + profile, profile_used(record, profile), reserved(record, reserve, profile),
+         "executor_budget_per_agent"),
+    )
+    for scope, used, outstanding, key in limits:
+        cap = limit(policy, key)
+        needed = outstanding + reserve
+        if used >= cap or used + needed > cap:
+            return deny(prefix + f"executor token budget for {scope} exhausted: {used} used + {needed} reserved "
+                        f"against {cap} (MODEL_POLICY.json {key}).")
+    transcript = event.get("transcript_path")
+    if not isinstance(transcript, str) or not transcript.endswith(".jsonl") or not os.path.isfile(transcript):
+        if state["recovery_delegations"] <= 0:
+            return deny(prefix + "cannot measure executor token usage; user recovery is required with "
+                        "`python scripts/hub.py budget authorize-recovery 1` (MODEL_POLICY.json)")
+        state["recovery_delegations"] -= 1
+    record.setdefault("pending", []).append(profile)
+    save_state(project, state)
+    if notices:
+        print(json.dumps({"systemMessage": notice_text, "hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "additionalContext": notice_text}}))
     return 0
+
+
+def reconcile(event, project):
+    """Stop/SubagentStop checkpoint using the same transaction as admission."""
+    transcript = event.get("transcript_path")
+    if not isinstance(transcript, str) or not os.path.isfile(transcript):
+        return []
+    with state_lock(os.path.join(project, STATE_REL)):
+        state, policy = load_state(project), load_policy(project)
+        record = session_record(event, state)
+        agent_path = event.get("agent_transcript_path")
+        if event.get("hook_event_name") == "SubagentStop" and isinstance(agent_path, str):
+            path = Path(agent_path)
+            expected = Path(record["transcript"]).with_suffix("") / "subagents"
+            if path.parent.resolve() != expected.resolve() or not path.name.startswith("agent-") \
+                    or path.suffix != ".jsonl" or not path.is_file():
+                raise ValueError("invalid subagent transcript")
+            agent_id = path.stem[len("agent-"):]
+            profile = event.get("agent_type")
+            if isinstance(profile, str) and SAFE_NAME.fullmatch(profile):
+                record.setdefault("reported_profiles", {})[agent_id] = profile
+            completed = record.setdefault("completed", [])
+            if agent_id not in completed:
+                completed.append(agent_id)
+        refresh(state, policy)
+        notices = budget_notices(state, policy)
+        save_state(project, state)
+        return notices
 
 
 # ------------------------------------------------------------------ model policy
@@ -260,35 +369,55 @@ def budget_cli(argv):
         i = args.index("--project")
         project = args[i + 1]
         del args[i:i + 2]
-    keep = "--keep-if-same" in args
     args = [a for a in args if a != "--keep-if-same"]
     with state_lock(os.path.join(project, STATE_REL)):
-        return _budget_cli(args, project, keep)
+        return _budget_cli(args, project)
 
 
-def _budget_cli(args, project, keep):
+def _budget_cli(args, project):
     state, policy = load_state(project), load_policy(project)
     if args == ["status"]:
+        refresh(state, policy)
+        reserve = limit(policy, "executor_budget_reserve_per_active")
         used = phase_used(state)
         cap = limit(policy, "executor_budget_per_phase")
         print(json.dumps({"phase": state["phase"], "phase_used_weighted": used, "phase_budget": cap,
                           "phase_remaining": cap - used,
                           "session_budget": limit(policy, "executor_budget_per_session"),
-                          "reserve_per_active": limit(policy, "executor_budget_reserve_per_active"),
+                          "reserve_per_active": reserve,
+                          "phase_reserved": sum(reserved(r, reserve) for r in state["sessions"].values()),
                           "weights": policy.get("budget_weights") or DEFAULT_WEIGHTS,
+                          "agent_budget_per_session": limit(policy, "executor_budget_per_agent"),
+                          "active_or_pending": sum(slots(r) for r in state["sessions"].values()),
+                          "thresholds": state.get("thresholds", {}),
                           "sessions": state["sessions"], "recovery_delegations": state["recovery_delegations"],
                           "history": state["history"]}, indent=2, sort_keys=True))
         return 0
     if len(args) == 2 and args[0] == "start-phase":
-        if keep and state["phase"] == args[1]:
+        refresh(state, policy)
+        if state["phase"] == args[1]:
             print("phase %s kept (%d weighted tokens used)" % (args[1], phase_used(state)))
             return 0
+        if any(slots(record) for record in state["sessions"].values()):
+            return deny("cannot change phase while executors are active or pending")
+        if any(entry["phase"] == args[1] for entry in state["history"]):
+            return deny("cannot reset an archived phase budget")
         if state["sessions"]:
             state["history"].append({"phase": state["phase"], "used_weighted": phase_used(state),
-                                     "sessions": len(state["sessions"])})
-        state.update(phase=args[1], sessions={}, recovery_delegations=0)
+                                     "sessions": len(state["sessions"]),
+                                     "session_ids": sorted(state["sessions"])})
+        state.update(phase=args[1], sessions={}, thresholds={}, recovery_delegations=0)
         save_state(project, state)
         print("phase %s started" % args[1])
+        return 0
+    if len(args) == 3 and args[0] == "release-pending":
+        refresh(state, policy)
+        pending = state["sessions"].get(args[1], {}).get("pending", [])
+        if args[2] not in pending:
+            return deny("no matching pending reservation")
+        pending.remove(args[2])
+        save_state(project, state)
+        print("one pending reservation released")
         return 0
     if len(args) == 2 and args[0] == "authorize-recovery" and args[1].isdigit():
         state["recovery_delegations"] = int(args[1])
@@ -296,7 +425,7 @@ def _budget_cli(args, project, keep):
         print("recovery authorized for %s delegation(s)" % args[1])
         return 0
     sys.stderr.write("usage: model_guard.py --budget status | start-phase ID [--keep-if-same] | "
-                     "authorize-recovery N [--project PATH]\n")
+                     "authorize-recovery N | release-pending SESSION PROFILE [--project PATH]\n")
     return 2
 
 

@@ -44,7 +44,9 @@ class TokenUsageTests(unittest.TestCase):
                        "output_tokens_details": {"reasoning_tokens": 4}}, id="m"),
             assistant(id="m"),
         )
-        usage, _ = guard.session_usage(str(self.main))
+        record = {}
+        self.assertTrue(guard.session_usage(str(self.main), record, guard.DEFAULT_WEIGHTS))
+        usage = record["usage"]
         self.assertEqual(10, guard.weighted(usage, guard.DEFAULT_WEIGHTS))
         self.assertEqual(7, usage["output"])
         self.assertEqual(4, usage["reasoning_tokens"])
@@ -85,9 +87,9 @@ class TokenUsageTests(unittest.TestCase):
     def test_concurrent_guard_updates_keep_both_sessions(self):
         second = self.root / "other.jsonl"
         second.touch()
-        events = [{"session_id": str(i), "transcript_path": str(path)}
+        events = [{"session_id": str(i), "transcript_path": str(path), "tool_input": {"subagent_type": "worker"}}
                   for i, path in enumerate((self.main, second))]
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertEqual([0, 0], list(pool.map(
-                lambda event: guard.check_budget(event, self.root, {}), events)))
+                lambda event: guard.check_budget(event, self.root, {"default_parallel_agents": 2}), events)))
         self.assertEqual({"0", "1"}, set(guard.load_state(self.root)["sessions"]))

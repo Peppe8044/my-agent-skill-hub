@@ -129,3 +129,12 @@
 - Suite completa: 159 pruebas. Focalizadas: reporte (12), pol?tica (14), instalaci?n (16) y bootstrap (7).
 - Pasaron validate, report check, check-docs contra origin/main y diff check contra 66d15f4.
 - JSON sem?nticamente id?ntico. Perfiles sincronizados. Los subm?dulos sin inicializar excluyeron verificaciones externas. Sin prueba de carga en Claude.
+
+## Fase 10.3 — Control de presupuesto
+
+- Cobertura sintética de la ruta de hooks, carrera entre procesos, reservas sin transcript, conciliación, límites, umbrales, separación de Opus, recuperación y estado legado o corrupto.
+- Seguridad: el ledger contiene metadatos locales y conteos, sin mensajes de transcript. El bloqueo y la escritura atómica protegen la actualización concurrente. Las herramientas gestionadas protegen la ruta del ledger y los comandos de recuperación habituales. El shell general y la escritura externa al runtime quedan fuera de esa protección.
+- Claude se omitió por alcance. La verificación de hashes externos se omitió por submódulos sin inicializar. Codex se inspeccionó mediante CLI local y esquema oficial. Consumo de esta sesión no medido. Sin ejecutores.
+- Resultados y comandos reproducibles en PHASE_10_3_REPORT.md.
+
+Verificación final aprobada con 52 pruebas focalizadas y 165 en la suite completa. Pasaron validate, report check, check-docs contra origin/main y diff check contra 93a9c01.

@@ -11,6 +11,7 @@
   "mandatory_agent_skills": ["token-budget", "documentation-ledger"],
   "executor_budget_per_phase": 50000,
   "executor_budget_per_session": 50000,
+  "executor_budget_per_agent": 50000,
   "executor_budget_reserve_per_active": 10000,
   "budget_weights": {
     "input": 1.0,

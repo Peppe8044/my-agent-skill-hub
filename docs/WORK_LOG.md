@@ -238,3 +238,11 @@ La reducci?n en fuentes es 14.821 ? 10.087 bytes UTF-8 con LF, un 31,94 %. Con c
 El comando `python scripts/hub.py sync` encontr? la copia Codex protegida. Se conservaron sincronizadas las tres copias existentes de token-budget. ECC no est? inicializado. Se mantuvieron las referencias bajo demanda y se a?adi? un procedimiento local para medici?n y compacci?n. Se revisaron seguridad, presupuestos, autorizaci?n de excepciones y manejo de reportes privados.
 
 La plantilla y el generador admiten un traspaso breve opcional. El reporte de fase registra pruebas, limitaciones y evidencia. Para verificar o revertir, compare contra 66d15f4, mantenga juntas las copias gestionadas y regenere el reporte y el traspaso. Responsable del siguiente paso: revisi?n del PR 11.
+
+## 2026-11-29 — Fase 10.3, PR 11
+
+Objetivo y aceptación en PROJECT_BRIEF y TASK_PLAN. Base `93a9c01`. Se amplió el flujo existente de MODEL_POLICY, model_guard y usage_tracker con la biblioteca estándar y el ledger actual. Se mantuvo el lanzador y el contador compartido de snapshots. La revisión del launcher confirmó que conserva la fase y aborta si el guard rechaza el cambio. La renovación manual de hashes preservó las entradas externas previamente inventariadas.
+
+Se revisaron carreras, estado corrupto, reservas sin transcript, persistencia de consumo legado, permisos de edición y ausencia de captura de contenido. Las pruebas y limitaciones quedan en QUALITY_REPORT y en el informe 10.3. El mantenedor puede verificar con los comandos del informe. La reversión debe abarcar código, política y hashes de hooks, y conservar el ledger local y sus copias antes de cualquier cambio de esquema. Siguiente responsable: mantenedor del PR 11.
+
+Verificación final aprobada con 52 pruebas focalizadas y 165 en la suite completa. Pasaron validate, report check, check-docs contra origin/main y diff check contra 93a9c01.

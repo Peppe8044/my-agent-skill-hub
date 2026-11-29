@@ -8,6 +8,7 @@ import os
 import re
 import sys
 
+from model_guard import reconcile
 from token_usage import FIELDS, REASONING, read_models, state_lock, write_atomic
 
 HOOK = "usage_tracker"
@@ -95,9 +96,17 @@ def track_locked(transcript, out, sid):
 
 def hook_main():
     try:
-        track(json.load(sys.stdin), project_dir())  # non-object payloads raise and are skipped
-    except Exception as exc:  # the Stop hook must never block the session
-        print(f"{HOOK}: skipped ({type(exc).__name__}: {str(exc)[:120]})", file=sys.stderr)
+        payload = json.load(sys.stdin)
+    except ValueError:
+        print(f"{HOOK}: invalid hook payload", file=sys.stderr)
+        return 0
+    for operation in (track, reconcile):
+        try:
+            result = operation(payload, project_dir())
+            if operation is reconcile and result:
+                print(json.dumps({"systemMessage": " ".join(result)}))
+        except Exception as exc:  # Stop hooks never block the session.
+            print(f"{HOOK}: {operation.__name__} skipped ({type(exc).__name__})", file=sys.stderr)
     return 0
 
 

@@ -1733,7 +1733,7 @@
       "files": [
         {
           "path": ".claude/hooks/command_guard.py",
-          "sha256": "3a41bb70804dd15e1a115052828af39bd49d84123bdb59d9684e126ff81c28d6"
+          "sha256": "86595fd2f0e6cd49fdf13aff45d534d9134699ecfaaa87e378e759cdcffecb8a"
         }
       ],
       "install_paths": [
@@ -1768,7 +1768,7 @@
       "files": [
         {
           "path": ".claude/hooks/file_guard.py",
-          "sha256": "7ed7ec11c86f5dc71f7e79b59765fc0cdbe3f38a5760944460154dc73eb800ea"
+          "sha256": "27dfe9e3f65adc513e6855b7c3823f67087b7fac5a9572ba745497b22357a764"
         }
       ],
       "install_paths": [
@@ -1802,7 +1802,7 @@
       "files": [
         {
           "path": ".claude/hooks/model_guard.py",
-          "sha256": "b902521bfce7c4286f67ce67ebc52b5a0a9c22e2cf20fca8e7b8f568fb2b51e4"
+          "sha256": "04964b277789e146fd5648418f9e8e5e093f9f3d2fbf535bc043bbbb1cfa8e46"
         },
         {
           "path": ".claude/hooks/token_usage.py",
@@ -1844,7 +1844,7 @@
       "files": [
         {
           "path": ".claude/hooks/usage_tracker.py",
-          "sha256": "10a4b8460b7130691fd8ceecf9ddeffe448f28e0e45f3aacafedc8a144644f88"
+          "sha256": "cac5b258cffe975642ff798193495c0ea4e209a785fac946ce42330aea5c8fc3"
         }
       ],
       "install_paths": [

@@ -94,3 +94,9 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 
 - Claude carga el acuerdo com?n desde CLAUDE.md. El perfil orquestador mantiene dos skills precargadas y concentra sus instrucciones en la planificaci?n, revisi?n y entrega.
 - Los reportes pueden generar un LATEST_REPORT.md breve a partir del resumen ejecutivo.
+
+## Unreleased — fase 10.3
+
+- El guard de Claude aplica un cupo compartido de un ejecutor por defecto y registra la reserva antes de admitirlo. Conserva los límites históricos de fase y sesión y añade un límite configurable por perfil de agente dentro de la sesión.
+- El ledger concilia el consumo observado y registra avisos al 50 % y 75 % y un checkpoint al 90 %. `budget status` muestra uso, reservas y marcas. `budget release-pending SESSION PROFILE` permite al operador retirar una reserva sin ejecución confirmada.
+- El guard de archivos restringe al orquestador identificado por Claude a ediciones Markdown mediante las herramientas directas y protege el ledger.

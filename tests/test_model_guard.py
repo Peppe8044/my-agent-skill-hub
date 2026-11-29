@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 import os
@@ -57,10 +58,21 @@ class GuardTests(unittest.TestCase):
         self.transcript = Path(self._tmp.name) / "s.jsonl"
         self.transcript.write_text("{}\n", encoding="utf-8")
 
+    def finish(self, transcript, profile):
+        # Emulate one agent appearing and ending between separate model checks.
+        sub = transcript.with_suffix("") / "subagents"
+        sub.mkdir(parents=True, exist_ok=True)
+        index = len(list(sub.iterdir()))
+        (sub / f"agent-{index}.meta.json").write_text(
+            json.dumps({"agentType": profile, "finished": True}), encoding="utf-8")
+
     def run_hook(self, payload, raw=False):
         if isinstance(payload, dict) and payload.get("tool_name") in ("Agent", "Task"):
             payload = dict(payload, session_id="s", transcript_path=str(self.transcript))
-        return call(self.project, payload, raw)
+        result = call(self.project, payload, raw)
+        if isinstance(payload, dict) and payload.get("tool_name") in ("Agent", "Task") and result.returncode == 0:
+            self.finish(self.transcript, payload["tool_input"]["subagent_type"])
+        return result
 
     def assertDenied(self, proc):
         self.assertEqual(2, proc.returncode, proc.stderr)
@@ -156,16 +168,12 @@ class GuardTests(unittest.TestCase):
                            "tool_input": {"subagent_type": name}}
                 proc = call(project, payload)
                 self.assertEqual(0, proc.returncode, proc.stderr)
-
-
-if __name__ == "__main__":
-    unittest.main()
-
+                self.finish(transcript, name)
 
 
 class BudgetTests(unittest.TestCase):
     POLICY = {"executors": ["sonnet", "haiku"], "max_parallel_agents": 2,
-              "executor_budget_per_phase": 1000, "executor_budget_per_session": 1000,
+              "default_parallel_agents": 2, "executor_budget_per_phase": 1000, "executor_budget_per_session": 1000,
               "executor_budget_reserve_per_active": 100,
               "budget_weights": {"input": 1, "output": 1, "cache_creation": 1, "cache_read": 0.1}}
 
@@ -192,7 +200,7 @@ class BudgetTests(unittest.TestCase):
                 "cache_read_input_tokens": cache_read}}})
             lines += [line, line]  # the same message on two lines is counted once
         (sub / "agent-a.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        (sub / "agent-a.meta.json").write_text(json.dumps({"finished": True}), encoding="utf-8")
+        (sub / "agent-a.meta.json").write_text(json.dumps({"finished": True, "agentType": "worker"}), encoding="utf-8")
         for r in range(running):
             (sub / ("agent-r%d.meta.json" % r)).write_text("{}", encoding="utf-8")
         return str(transcript)
@@ -254,8 +262,82 @@ class BudgetTests(unittest.TestCase):
     def test_start_phase_and_keep_if_same(self):
         t = self.session("s1", per_message=100, messages=1)
         self.delegate(t, "s1")
-        self.budget("start-phase", "5")
+        self.assertEqual(2, self.budget("start-phase", "5").returncode)
+        self.stop(t, "s1", "b")
+        self.assertEqual(0, self.budget("start-phase", "5").returncode)
         self.assertEqual(("5", {}), (self.status()["phase"], self.status()["sessions"]))
-        self.delegate(t, "s1")
+        self.assertEqual(2, self.delegate(t, "s1").returncode)
+        self.assertEqual(0, self.delegate(self.session("s2"), "s2").returncode)
         self.budget("start-phase", "5", "--keep-if-same")
-        self.assertIn("s1", self.status()["sessions"])
+        self.assertIn("s2", self.status()["sessions"])
+        self.assertEqual(100, self.status()["history"][0]["used_weighted"])
+
+    def stop(self, transcript, sid, suffix, tokens=0):
+        agent = Path(transcript).with_suffix("") / "subagents" / f"agent-{suffix}.jsonl"
+        agent.write_text(json.dumps({"type": "assistant", "message": {
+            "id": suffix, "model": "claude-haiku", "usage": {"output_tokens": tokens}}}) + "\n",
+            encoding="utf-8")
+        return subprocess.run([sys.executable, str(HOOK.with_name("usage_tracker.py"))], input=json.dumps({
+            "session_id": sid, "transcript_path": transcript, "hook_event_name": "SubagentStop",
+            "agent_id": f"agent-{suffix}", "agent_type": "worker", "agent_transcript_path": str(agent),
+        }), env=dict(os.environ, CLAUDE_PROJECT_DIR=str(self.project)), capture_output=True, text=True, timeout=30)
+
+    def test_concurrent_admission_and_reconciliation(self):
+        policy = dict(self.POLICY, default_parallel_agents=1)
+        (self.project / "MODEL_POLICY.json").write_text(json.dumps(policy), encoding="utf-8")
+        sessions = {sid: self.session(sid) for sid in ("s1", "s2")}
+        with ThreadPoolExecutor(2) as pool:
+            results = dict(zip(sessions, pool.map(lambda sid: self.delegate(sessions[sid], sid), sessions)))
+        self.assertEqual([0, 2], sorted(r.returncode for r in results.values()))
+        admitted = next(sid for sid, result in results.items() if result.returncode == 0)
+        self.assertEqual(100, self.status()["phase_reserved"])
+        self.assertEqual(0, self.stop(sessions[admitted], admitted, "b", tokens=80).returncode)
+        self.assertEqual(0, self.status()["phase_reserved"])
+        self.assertEqual(80, self.status()["phase_used_weighted"])
+        self.assertEqual(0, self.delegate(sessions[admitted], admitted).returncode)
+
+    def test_thresholds_agent_cap_and_separate_main_accounting(self):
+        policy = dict(self.POLICY, executor_budget_per_agent=500, executor_budget_reserve_per_active=0)
+        (self.project / "MODEL_POLICY.json").write_text(json.dumps(policy), encoding="utf-8")
+        t = self.session("s1")
+        Path(t).write_text(json.dumps({"type": "assistant", "message": {
+            "id": "main", "model": "claude-opus", "usage": {"output_tokens": 150}}}) + "\n", encoding="utf-8")
+        self.assertEqual(0, self.delegate(t, "s1").returncode)
+        stop = self.stop(t, "s1", "b", tokens=500)
+        message = json.loads(stop.stdout)["systemMessage"]
+        for mark in ("50% alert", "75% alert", "90% checkpoint"):
+            self.assertIn(mark, message)
+        self.assertEqual("", self.stop(t, "s1", "b", tokens=500).stdout)
+        self.assertIn("budget for agent worker exhausted", self.delegate(t, "s1").stderr)
+        status = self.status()
+        self.assertEqual(500, status["phase_used_weighted"])
+        self.assertEqual(150, status["sessions"]["s1"]["main"]["claude-opus"]["output_tokens"])
+
+    def test_operator_can_release_one_unmatched_reservation(self):
+        t = self.session("s1", per_message=80, messages=1)
+        self.assertEqual(0, self.delegate(t, "s1").returncode)
+        self.assertEqual(2, self.budget("release-pending", "s1", "other").returncode)
+        self.assertEqual(0, self.budget("release-pending", "s1", "worker").returncode)
+        self.assertEqual(80, self.status()["phase_used_weighted"])
+        self.assertEqual(0, self.status()["phase_reserved"])
+
+    def test_legacy_session_counts_survive_missing_transcript(self):
+        state = self.project / ".agent-hub/budget/state.json"
+        state.parent.mkdir(parents=True)
+        state.write_text(json.dumps({"phase": "legacy", "sessions": {
+            "old": {"weighted": 925, "transcript": str(self.root / "missing.jsonl")}
+        }}), encoding="utf-8")
+        self.assertIn("budget for phase legacy exhausted", self.delegate(self.session("s1"), "s1").stderr)
+        self.assertEqual(925, self.status()["phase_used_weighted"])
+
+    def test_corrupt_state_fails_closed(self):
+        t = self.session("s1")
+        self.assertEqual(0, self.delegate(t, "s1").returncode)
+        state = self.project / ".agent-hub/budget/state.json"
+        state.write_text("{", encoding="utf-8")
+        self.assertEqual(2, self.delegate(t, "s1").returncode)
+        self.assertEqual("{", state.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -379,7 +379,7 @@ def check_docs(base: str) -> list[str]:
 
 
 def budget_cli(rest: list[str]) -> int:
-    """`hub.py budget status|start-phase ID|authorize-recovery N [--target P]` via the target's model_guard."""
+    """Forward budget inspection and operator recovery to the target's model_guard."""
     rest, target = list(rest), ROOT
     if "--target" in rest:
         i = rest.index("--target")

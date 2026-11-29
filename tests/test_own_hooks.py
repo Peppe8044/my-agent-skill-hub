@@ -45,6 +45,7 @@ class CommandGuardTests(GuardTestBase):
         "[Environment]::SetEnvironmentVariable('X','1','User')",
         "reg add HKCU\\Software\\X /v a /d b", "Set-ItemProperty -Path HKLM:\\Software\\X -Name a -Value b",
         "sed -i 's/a/b/' .claude/hooks/file_guard.py", "rm .claude/settings.json",
+        "rm .agent-hub/budget/state.json", "python scripts/hub.py budget authorize-recovery 1",
         "echo x > MODEL_POLICY.json", 'echo {"disableAllHooks": true}',
     ]
     ASK = [
@@ -97,11 +98,21 @@ class FileGuardTests(GuardTestBase):
         return run_hook("file_guard.py", {"tool_name": tool, "tool_input": tool_input}, self.proj)
 
     def test_protected_hook_paths_denied(self):
-        for path in [".claude/hooks/model_guard.py", ".claude/hooks/new.py", "MODEL_POLICY.json"]:
+        for path in [".claude/hooks/model_guard.py", ".claude/hooks/new.py", "MODEL_POLICY.json",
+                     ".agent-hub/budget/state.json"]:
             with self.subTest(path=path):
                 result = self.edit("Write", {"file_path": path, "content": "x"})
                 self.assertEqual(result.returncode, 2)
                 self.assertTrue(result.stderr.startswith("file_guard:"))
+
+    def test_orchestrator_delegates_direct_source_edits(self):
+        payload = {"tool_name": "Edit", "agent_type": "orchestrator",
+                   "tool_input": {"file_path": "src/app.py", "new_string": "x"}}
+        self.assertEqual(2, run_hook("file_guard.py", payload, self.proj).returncode)
+        self.assertEqual(0, run_hook("file_guard.py", dict(payload, agent_type="developer", agent_id="a"),
+                                     self.proj).returncode)
+        payload["tool_input"]["file_path"] = "docs/NOTES.md"
+        self.assertEqual(0, run_hook("file_guard.py", payload, self.proj).returncode)
 
     def test_credentials_denied_without_echo(self):
         cases = [

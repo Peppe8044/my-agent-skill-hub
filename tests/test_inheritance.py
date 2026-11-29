@@ -35,7 +35,7 @@ class InheritanceTests(Isolated, unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
 
-    def delegate(self, project, agent, sid="s1", used=0, running=0, **tool_input):
+    def delegate(self, project, agent, sid="s1", used=0, running=0, finish=False, **tool_input):
         transcript = self.tmp / (sid + ".jsonl")
         transcript.write_text("{}\n", encoding="utf-8")
         sub = self.tmp / sid / "subagents"
@@ -49,8 +49,13 @@ class InheritanceTests(Isolated, unittest.TestCase):
         payload = {"tool_name": "Agent", "session_id": sid, "transcript_path": str(transcript),
                    "tool_input": dict(subagent_type=agent, **tool_input)}
         env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project))
-        return subprocess.run([sys.executable, str(project / GUARD)], input=json.dumps(payload),
-                              capture_output=True, text=True, env=env, timeout=30)
+        result = subprocess.run([sys.executable, str(project / GUARD)], input=json.dumps(payload),
+                                capture_output=True, text=True, env=env, timeout=30)
+        if finish and result.returncode == 0:
+            index = len(list(sub.glob("agent-completed-*.meta.json")))
+            (sub / f"agent-completed-{index}.meta.json").write_text(
+                json.dumps({"finished": True, "agentType": agent}), encoding="utf-8")
+        return result
 
     def assert_inherited(self, project):
         self.assertEqual((hub.ROOT / GUARD).read_bytes(), (project / GUARD).read_bytes())
@@ -72,7 +77,7 @@ class InheritanceTests(Isolated, unittest.TestCase):
         self.assertEqual([], verify_project(project))
 
     def assert_enforced(self, project):
-        self.assertEqual(0, self.delegate(project, "researcher").returncode)
+        self.assertEqual(0, self.delegate(project, "researcher", finish=True).returncode)
         self.assertEqual(2, self.delegate(project, "general-purpose", model="haiku").returncode)
         self.assertEqual(2, self.delegate(project, "researcher", model="opus").returncode)
         spent = self.delegate(project, "researcher", sid="s2", used=45000)
@@ -95,7 +100,8 @@ class InheritanceTests(Isolated, unittest.TestCase):
         self.assertEqual(0, self.delegate(project, "researcher", sid="a").returncode)
         row = {"message": {"id": "m", "usage": {"input_tokens": 42000}}}  # that executor then spent 42000
         (self.tmp / "a/subagents/agent-a.jsonl").write_text(json.dumps(row) + chr(10), encoding="utf-8")
-        (self.tmp / "a/subagents/agent-a.meta.json").write_text('{"finished": true}', encoding="utf-8")
+        (self.tmp / "a/subagents/agent-a.meta.json").write_text(
+            '{"finished": true, "agentType": "researcher"}', encoding="utf-8")
         blocked = self.delegate(project, "researcher", sid="b")  # new session, same phase
         self.assertEqual(2, blocked.returncode)
         self.assertIn("phase", blocked.stderr)
@@ -155,7 +161,7 @@ class InheritanceTests(Isolated, unittest.TestCase):
                 for name in skills + (["own-skill"] if label != "none" else []):
                     self.assertIn("  - %s\n" % name, text)
                 (project / ".claude/agents/ext-a.md").write_text(text, encoding="utf-8")
-                self.assertEqual(0, self.delegate(project, "ext-a").returncode)
+                self.assertEqual(0, self.delegate(project, "ext-a", finish=True).returncode)
         (project / ".claude/agents/ext-a.md").write_bytes(samples["none"])  # bypassing enable
         self.assertEqual(2, self.delegate(project, "ext-a").returncode)
 
@@ -164,11 +170,14 @@ class InheritanceTests(Isolated, unittest.TestCase):
         project.mkdir()
         install(hub.ROOT, project, "core", fetch_external=False)
         (project / "MODEL_POLICY.json").write_text(json.dumps(
-            {"executors": ["opus", "sonnet", "haiku"], "max_parallel_agents": 9, "mandatory_agent_skills": []}),
+            {"executors": ["opus", "sonnet", "haiku"], "default_parallel_agents": 9,
+             "max_parallel_agents": 9, "mandatory_agent_skills": []}),
             encoding="utf-8")
         self.assertEqual(2, self.delegate(project, "researcher", model="opus").returncode)
-        self.assertEqual(2, self.delegate(project, "researcher", sid="p2", running=2).returncode)  # capped at 2
         self.assertEqual(0, self.delegate(project, "researcher", sid="p1", running=1).returncode)
+        capped = self.delegate(project, "researcher", sid="p2")
+        self.assertEqual(2, capped.returncode)
+        self.assertIn("admission limit 2", capped.stderr)
         spent = self.delegate(project, "researcher", sid="s9", used=45000)  # default budget applies
         self.assertEqual(2, spent.returncode)
         (project / ".claude/skills/token-budget/SKILL.md").unlink()  # token-budget is always required

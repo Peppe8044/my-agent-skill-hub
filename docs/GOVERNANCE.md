@@ -43,3 +43,11 @@ Las optimizaciones de modelos y tokens forman parte del núcleo reutilizable y n
 
 ## Métricas
 Mide: cumplimiento de entregables, pruebas relevantes, retrabajo, costo real/token (si API lo expone) y duración. No inventar valores ni comparar simulaciones como si fueran benchmarks.
+
+### Control de admisión y recuperación (fase 10.3)
+
+`MODEL_POLICY.json` conserva 50.000 tokens ponderados por fase y sesión y la reserva de 10.000 por ejecución. `executor_budget_per_agent` añade 50.000 por perfil y sesión, ajustables por proyecto. Los límites de fase y sesión suman ejecutores. El consumo principal se registra por modelo aparte. El valor `default_parallel_agents` se aplica a toda la fase, con máximo de dos y sujeto a las reglas de delegación.
+
+`python scripts/hub.py budget status` consulta uso y reservas. El guard reserva bajo bloqueo antes de admitir, descuenta de la reserva el uso observado y libera el saldo al finalizar. Un intento que nunca se materializa conserva la reserva. Tras confirmar que ese intento no inició ni sigue ejecutándose, el operador puede ejecutar `python scripts/hub.py budget release-pending SESSION PROFILE` desde su terminal. Esta operación libera una reserva pendiente y conserva el consumo contabilizado. `authorize-recovery` autoriza una excepción de medición sin omitir los cupos.
+
+Al 50 % y 75 % se emiten avisos. Al 90 % se guarda un checkpoint numérico y se solicita registrar el avance y el trabajo restante. Se observan en eventos de los hooks. El ejecutor en marcha puede superar el límite entre eventos. El perfil orquestador bloquea ediciones directas a archivos no Markdown cuando el hook recibe la identidad. La ejecución de comandos y la interpretación semántica de una tarea siguen sujetas a las instrucciones de rol.

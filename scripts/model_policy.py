@@ -9,12 +9,12 @@ POLICY_KEYS = {
     "max_parallel_agents": int, "max_retries": int,
     "executor_efforts": list, "default_executor_effort": str,
     "executor_budget_per_phase": int, "executor_budget_per_session": int,
-    "executor_budget_reserve_per_active": int, "budget_weights": dict,
+    "executor_budget_per_agent": int, "executor_budget_reserve_per_active": int, "budget_weights": dict,
     "mandatory_agent_skills": list,
 }
 TUNABLE_KEYS = (  # a project may keep its own values for these on update; the rest is central
     "default_parallel_agents", "default_executor_effort", "executor_budget_per_phase",
-    "executor_budget_per_session", "executor_budget_reserve_per_active", "budget_weights",
+    "executor_budget_per_session", "executor_budget_per_agent", "executor_budget_reserve_per_active", "budget_weights",
 )
 EFFORTS = ("low", "medium", "high")
 ORCHESTRATOR_EFFORTS = ("high", "medium")
@@ -100,7 +100,7 @@ def validate_policy(policy):
         errors.append("MODEL_POLICY.json default_executor_effort must be one of executor_efforts")
     if not 0 <= policy["max_retries"] <= 1:
         errors.append("MODEL_POLICY.json max_retries must be between 0 and 1")
-    for key in ("executor_budget_per_phase", "executor_budget_per_session"):
+    for key in ("executor_budget_per_phase", "executor_budget_per_session", "executor_budget_per_agent"):
         if policy[key] < 1000:
             errors.append(f"MODEL_POLICY.json {key} must be at least 1000")
     if not 0 <= policy["executor_budget_reserve_per_active"] <= policy["executor_budget_per_session"]:
