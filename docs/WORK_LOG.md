@@ -214,3 +214,8 @@ El identificador HUB-004 se asignó en paralelo en `main` (ruteo de modelos, fil
 - Godot Steam 4.7.2 ejecutó la escena 2D temporal con su nodo y script, devolvió código 0 y emitió `PHASE7_HEADLESS_OK`. Las llamadas MCP quedan pendientes.
 - `python scripts/hub.py validate` pasó con advertencias por submódulos sin inicializar. `python -m unittest discover -s tests` pasó las 154 pruebas. `python scripts/hub.py report check` y `git diff --check` pasaron.
 - Se añadió el informe determinista de fase y se actualizó el puntero al último informe. El trabajo de implementación y el PR funcional quedan pendientes hasta aprobar una revisión segura.
+
+
+## 2026-11-28 · Fase 7.1 de Godot MCP
+
+Se evaluó Fulviuus en el commit fijado. En la copia temporal se actualizaron el SDK y Zod, se renovaron las dependencias transitivas y se ajustaron tres expresiones TypeScript. La auditoría inicial salió con código 1 (3 moderados, 5 altos y 1 crítico). Tras el ajuste, build, auditoría de producción y verificación del diff salieron con código 0. La revisión de permisos detectó selección de raíces de proyecto y ejecución de GDScript incluso con el catálogo reducido. Se omitieron las pruebas MCP de ejecución y se cerró la investigación con Godot CLI como alternativa. El equipo puede descartar la copia temporal para revertir el experimento. Detalle en [informe de fase 7.1](reports/PHASE_07_1_REPORT.md).
