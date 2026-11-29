@@ -17,3 +17,8 @@ Congelar commits y fixture clamp, verificar el launcher y los contadores con eve
 1. Registrar la evidencia del mantenedor sin repetir la prueba de codex sandbox.
 2. Reutilizar los commits, el launcher B y la rubrica existentes. Exigir evidencia de la herramienta real y conservar resultados sanitizados.
 3. Validar sintaxis y eventos sinteticos, renderizar el reporte y entregar el comando. El mantenedor ejecuta la inferencia.
+
+
+## Fase 10.6. Herencia permanente
+
+Completados la matriz de CLI, los hashes de archivos gestionados, la preservacion de personalizaciones y el ciclo de reportes instalado. Verificacion final con suite y validadores del Hub. Evidencia en reports/PHASE_10_6_REPORT.md.

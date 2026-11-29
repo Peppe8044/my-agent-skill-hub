@@ -266,3 +266,8 @@ PR 11. Se preparó docs/reports/PHASE_10_5_PILOTO.md con árboles y hogares sepa
 - Verificacion local sin inferencia. Compilacion del Python, parseo de PowerShell y casos JSONL sinteticos aprobados. Se comprobaron sonda presente, ausente, comando distinto, escritura externa, MCP observado, lanzamiento sin resultado y contadores. Se revisaron las rutas versionadas de configuracion Codex y los enlaces de ambos commits.
 - Limites. La sonda consume tokens en ambos brazos y cubre un destino TCP y una ruta externa. La politica de aprobacion y de integraciones se solicita por argumentos y se observa en eventos. El inventario efectivo completo queda sin medir. La rubrica sigue requiriendo confinamiento externo.
 - Siguiente paso a cargo del mantenedor. Ejecutar el bloque en el entorno aislado. Consumo principal sin medir, sin ejecutores. Comparaciones y datos efectivos pendientes.
+
+
+## Fase 10.6. Herencia permanente
+
+2026-11-29 (America/Santiago). Validacion de herencia sobre a253a9d para el PR 11. Se cambiaron solo el brief, plan, ledger, registro de calidad y reportes por ausencia de defectos observados. Suite 168/168, validate y check-docs contra origin/main con salida 0. Los hooks recibieron eventos sinteticos. Sin medicion del consumo principal ni ejecutores. El mantenedor conserva el siguiente paso de revisar y confirmar los cambios, con el piloto A/B suspendido.

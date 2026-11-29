@@ -1,5 +1,15 @@
 # Changelog del hub
 
+## Phase 10.6 - Permanent inheritance verification
+
+- Verified install, new, bootstrap and update in synthetic projects.
+- Confirmed inheritance of agents, skills, token policies and MCP profiles.
+- Verified idempotence and preservation of local customizations and budgets.
+- All 168 automated tests passed.
+- No installer defects detected; documentation-only changes.
+- Live client verification and token efficiency A/B pilot remain pending.
+
+
 ## Unreleased — fase 10.1
 
 - `hub.py hooks verify` ejecuta el punto de entrada del guard aunque el hook incluya módulos de soporte.

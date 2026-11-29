@@ -144,3 +144,8 @@ Verificación final aprobada con 52 pruebas focalizadas y 165 en la suite comple
 168 pruebas pasaron. Incluyen configuraciones nativas preservadas, migración al valor predeterminado, selección de perfiles, argumentos Claude y detención ante discrepancias Codex. Se comprobó el inventario real de configuración de Codex CLI con un directorio temporal y endpoints sintéticos o de registro, sin invocar herramientas remotas.
 
 El filtrado opera por sesión. Los inventarios potencialmente sensibles de Codex quedan en memoria y los errores del perfil no imprimen su contenido. Los archivos nativos y las credenciales permanecen en sus ubicaciones. Quedan pendientes las pruebas con ambos modelos, políticas administradas, Apps en el host de escritorio y definiciones de herramientas. Validación estática omite hashes de submódulos ausentes. La reversión del perfil se hace con update --mcp-profile y para una sesión con launch --mcp-profile.
+
+
+## Fase 10.6. Herencia permanente
+
+Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y controles de integridad, perfiles, personalizaciones e idempotencia. Ciclo instalado de reportes probado antes y despues de update. La suite ejercito hooks con eventos sinteticos. Alcance, comandos y limites en reports/PHASE_10_6_REPORT.md.

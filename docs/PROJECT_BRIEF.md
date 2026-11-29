@@ -15,3 +15,8 @@ El mantenedor debe poder ejecutar un piloto aislado sobre PR 11. Se acepta con a
 ## Fase 10.5.3
 
 El mantenedor ejecuta un solo par A/B desde un entorno desechable con datos sinteticos y autenticacion ChatGPT existente. Aceptacion mediante sesiones efimeras, mismo modelo low, evidencia de escritura y TCP en cada exec, rubrica clamp y comparacion JSON y Markdown. La lectura externa observada obliga a proteger el almacen de autenticacion y a excluir datos personales y laborales del entorno de las herramientas.
+
+
+## Fase 10.6. Herencia permanente
+
+Validar para mantenedores del Hub la herencia en proyectos sinteticos via install, new, bootstrap y update. Aceptacion por inventario, integridad, politica, perfiles, preservacion, idempotencia y continuidad. Alcance local, sin inferencia ni servicios nuevos.
