@@ -27,3 +27,11 @@ Opus coordina y Codex ejecuta revisiones de solo lectura. El mantenedor necesita
 contrato verificable con alcance, aceptacion, presupuesto, timeout y evidencia.
 La aceptacion exige admision compartida y ausencia de rutas alternativas desde el
 shell. La fase usa procesos simulados y excluye inferencia y cambios globales.
+
+## Fase 11.2
+
+Opus solicita revisiones de solo lectura y el operador del Hub administra el
+ledger. Se acepta admision cooperativa compartida, UUID persistentes,
+presupuestos por proveedor y recuperacion explicita. Verificar en procesos
+sinteticos, con el lanzador real cerrado hasta revision de seguridad. El
+alcance excluye mediacion obligatoria del SO, inferencia e infraestructura.

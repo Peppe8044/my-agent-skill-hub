@@ -29,3 +29,16 @@ Completados la matriz de CLI, los hashes de archivos gestionados, la preservacio
 2. Validar contrato, fallos y telemetria con un ejecutor simulado.
 3. Detener el arranque real si no hay control obligatorio de procesos.
 4. Ejecutar gates locales y publicar la evidencia en el reporte de fase.
+
+## Plan 11.2
+
+1. Reusar el ledger, bloqueo y perfil minimal de Python. Registrar la decision
+   cooperativa y los riesgos del shell general en ADR 0008.
+2. Implementar reserva compartida, conciliacion y recuperacion. Conservar
+   reservas y cupo mientras el consumo sea incierto.
+3. Heredar el lanzador cerrado y probarlo con procesos sinteticos.
+4. Ejecutar suite y gates, renderizar el informe y entregar comandos de commit.
+
+Verificado con 180 pruebas, validacion del Hub y reporte determinista.
+La revision del binario real y la aprobacion de activacion quedan pendientes
+del mantenedor. Las reservas desconocidas requieren recuperacion del operador.

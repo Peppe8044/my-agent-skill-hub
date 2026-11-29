@@ -1802,11 +1802,11 @@
       "files": [
         {
           "path": ".claude/hooks/model_guard.py",
-          "sha256": "04964b277789e146fd5648418f9e8e5e093f9f3d2fbf535bc043bbbb1cfa8e46"
+          "sha256": "39a76ec6288e8e97334353d98909513d50d5c75d10b5b965c9ab668cb3f29b1d"
         },
         {
           "path": ".claude/hooks/token_usage.py",
-          "sha256": "235fc30734b2aab74719f904087cad6b5123c90d1868fc25f0973f5be02f47e7"
+          "sha256": "6461230ce4f0523d0b197ebc576def90fe8c67a8c275af2afb7c1b99402b9ea9"
         }
       ],
       "install_paths": [

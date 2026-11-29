@@ -162,3 +162,20 @@ Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y contr
 - Bloqueado: admision obligatoria del lanzador, reserva compartida y verificacion
   de autenticacion, perfil y sandbox en un traspaso real. Ver ADR 0008.
 - Cero invocaciones de Claude o Codex. Consumo de la sesion: no medido.
+
+## Fase 11.2. Delegacion cooperativa controlada
+
+- Suite completa con `python -m unittest discover -s tests -v`. Pasaron
+  180 pruebas en 99.778 s con Python 3.13.15 en Windows.
+- Pruebas focalizadas con `python -m unittest tests.test_delegation tests.test_delegation_contract -q`.
+  Pasaron 12. Cubren proceso simultaneo, admision en ambos sentidos,
+  caida con reserva persistente, duplicado, timeout, cancelacion,
+  recuperacion, falta de cupo y de presupuesto y conciliacion de tokens.
+- La matriz de herencia comprobo los archivos instalados, el cierre del
+  lanzador y el valor predeterminado en actualizaciones de politica antigua.
+  La preinspeccion de login y perfil se ejercito con dobles de prueba.
+- Pasaron `validate`, `report check` y `git diff --check`. Validate omitio
+  los hashes externos y ECC por submodulos sin inicializar.
+  `check-docs --base origin/main` tambien paso sobre commits hasta HEAD.
+- Runtime real pendiente. Las pruebas ejecutaron Python sintetico. El uso
+  principal sin cache mas salida quedo sin medir.

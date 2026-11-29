@@ -49,3 +49,10 @@ El paquete de instalación predeterminado es `full` y el perfil MCP es `minimal`
 
 ## Decisiones arquitectónicas
 Ver `docs/decisions/`. Los cambios de arquitectura deben generar una ADR (Contexto, opciones, decisión, consecuencias y evidencia).
+
+## Delegacion cooperativa administrada
+
+El hook Agent/Task y el lanzador Codex comparten el bloqueo y estado local
+de proyecto. El cupo pertenece al proyecto. Los cargos pertenecen a su
+proveedor. El ledger sobrevive sesiones y preserva los UUID entre fases.
+La decision de frontera, recuperacion y activacion consta en ADR 0008.

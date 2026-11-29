@@ -1,5 +1,6 @@
 """Shared Claude transcript accounting and serialized JSON writes."""
 from contextlib import contextmanager
+import errno
 import json
 import os
 import tempfile
@@ -60,19 +61,26 @@ def read_models(path):
 
 
 @contextmanager
-def state_lock(path):
+def state_lock(path, *, blocking=True):
     """Hold a process lock across read, update and atomic replacement."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".lock", "a+b") as lock:
-        if os.name == "nt":
-            import msvcrt
+        lock.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
 
-            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
-        else:
-            import fcntl
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
 
-            fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+                fcntl.flock(lock, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+        except OSError as exc:
+            if not blocking and exc.errno in (errno.EACCES, errno.EAGAIN):
+                yield False
+                return
+            raise
+        yield True
 
 
 def write_atomic(path, doc):

@@ -1,6 +1,6 @@
-# Fase 11.1 ? Orquestacion multimodelo
+# Fase 11.2 ? Delegacion cooperativa controlada
 
-- Contrato local y simulador verificados sin inferencia.
-- Activacion bloqueada: el shell general abre rutas de ejecucion fuera del ledger.
+- Ledger persistente bajo bloqueo compartido con Claude. Conciliacion por UUID y recuperacion explicita.
+- Lanzador heredado con compuerta de codigo cerrada. Verificacion con procesos sinteticos.
 
-[Reporte completo](PHASE_11_1_REPORT.md)
+[Reporte completo](PHASE_11_2_REPORT.md)

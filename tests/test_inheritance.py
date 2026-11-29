@@ -74,6 +74,14 @@ class InheritanceTests(Isolated, unittest.TestCase):
         orchestrator = (project / ".claude/agents/orchestrator.md").read_text(encoding="utf-8")
         self.assertEqual("medium", mp.parse_effort(orchestrator))
         self.assertTrue((project / ".agent-hub/bin/phase_report.py").is_file())
+        for name in ("delegation.py", "delegation_contract.py", "mcp_profiles.py"):
+            self.assertEqual((hub.ROOT / "scripts" / name).read_bytes(),
+                             (project / ".agent-hub/bin" / name).read_bytes())
+        result = subprocess.run([sys.executable, str(project / ".agent-hub/bin/delegation.py"),
+                                 "run", "missing.json"], cwd=project, capture_output=True,
+                                text=True, timeout=15)
+        self.assertEqual(2, result.returncode)
+        self.assertIn("disabled pending security approval", result.stderr)
         self.assertEqual([], verify_project(project))
 
     def assert_enforced(self, project):
@@ -125,6 +133,7 @@ class InheritanceTests(Isolated, unittest.TestCase):
         policy = json.loads((project / "MODEL_POLICY.json").read_text(encoding="utf-8"))
         policy.update(executor_budget_per_phase=20000, executors=["sonnet", "haiku", "opus"], max_parallel_agents=3)
         del policy["mandatory_agent_skills"]
+        del policy["codex_budget_per_phase"]
         (project / "MODEL_POLICY.json").write_text(json.dumps(policy), encoding="utf-8")
         report = update(hub.ROOT, project)
         self.assertEqual([], report["static_errors"])
@@ -132,6 +141,7 @@ class InheritanceTests(Isolated, unittest.TestCase):
         self.assertEqual(["executors", "max_parallel_agents"], report["installation"]["policy"]["reset_to_central"])
         merged = json.loads((project / "MODEL_POLICY.json").read_text(encoding="utf-8"))
         self.assertEqual(20000, merged["executor_budget_per_phase"])
+        self.assertEqual(50000, merged["codex_budget_per_phase"])
         self.assertEqual(["sonnet", "haiku"], merged["executors"])
         self.assertEqual(2, merged["max_parallel_agents"])
         self.assert_inherited(project)

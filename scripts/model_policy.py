@@ -9,11 +9,13 @@ POLICY_KEYS = {
     "max_parallel_agents": int, "max_retries": int,
     "executor_efforts": list, "default_executor_effort": str,
     "executor_budget_per_phase": int, "executor_budget_per_session": int,
+    "codex_budget_per_phase": int,
     "executor_budget_per_agent": int, "executor_budget_reserve_per_active": int, "budget_weights": dict,
     "mandatory_agent_skills": list,
 }
 TUNABLE_KEYS = (  # a project may keep its own values for these on update; the rest is central
     "default_parallel_agents", "default_executor_effort", "executor_budget_per_phase",
+    "codex_budget_per_phase",
     "executor_budget_per_session", "executor_budget_per_agent", "executor_budget_reserve_per_active", "budget_weights",
 )
 EFFORTS = ("low", "medium", "high")
@@ -103,6 +105,8 @@ def validate_policy(policy):
     for key in ("executor_budget_per_phase", "executor_budget_per_session", "executor_budget_per_agent"):
         if policy[key] < 1000:
             errors.append(f"MODEL_POLICY.json {key} must be at least 1000")
+    if policy["codex_budget_per_phase"] <= 0:
+        errors.append("MODEL_POLICY.json codex_budget_per_phase must be positive")
     if not 0 <= policy["executor_budget_reserve_per_active"] <= policy["executor_budget_per_session"]:
         errors.append("MODEL_POLICY.json executor_budget_reserve_per_active must be between 0 and the session budget")
     weights = policy["budget_weights"]

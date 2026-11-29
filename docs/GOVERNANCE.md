@@ -51,3 +51,11 @@ Mide: cumplimiento de entregables, pruebas relevantes, retrabajo, costo real/tok
 `python scripts/hub.py budget status` consulta uso y reservas. El guard reserva bajo bloqueo antes de admitir, descuenta de la reserva el uso observado y libera el saldo al finalizar. Un intento que nunca se materializa conserva la reserva. Tras confirmar que ese intento no inició ni sigue ejecutándose, el operador puede ejecutar `python scripts/hub.py budget release-pending SESSION PROFILE` desde su terminal. Esta operación libera una reserva pendiente y conserva el consumo contabilizado. `authorize-recovery` autoriza una excepción de medición sin omitir los cupos.
 
 Al 50 % y 75 % se emiten avisos. Al 90 % se guarda un checkpoint numérico y se solicita registrar el avance y el trabajo restante. Se observan en eventos de los hooks. El ejecutor en marcha puede superar el límite entre eventos. El perfil orquestador bloquea ediciones directas a archivos no Markdown cuando el hook recibe la identidad. La ejecución de comandos y la interpretación semántica de una tarea siguen sujetas a las instrucciones de rol.
+
+## Delegacion administrada (fase 11.2)
+
+`codex_budget_per_phase` es un limite ajustable en tokens nativos Codex
+(entrada total mas salida). Claude conserva sus limites ponderados. Ambos
+usan los cupos existentes y las reservas pendientes impiden cambiar de fase.
+El lanzador se instala cerrado. El operador sigue el procedimiento de
+recuperacion de CODEX.md y confirma que los procesos terminaron.

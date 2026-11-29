@@ -36,6 +36,7 @@ FIELDS = {"input": "input_tokens", "output": "output_tokens",
           "cache_creation": "cache_creation_input_tokens", "cache_read": "cache_read_input_tokens"}
 DEFAULT_WEIGHTS = {"input": 1.0, "output": 1.0, "cache_creation": 1.0, "cache_read": 0.1}
 DEFAULT_LIMITS = {"executor_budget_per_phase": 50000, "executor_budget_per_session": 50000,
+                  "codex_budget_per_phase": 50000,
                   "executor_budget_reserve_per_active": 10000, "executor_budget_per_agent": 50000,
                   "default_parallel_agents": 1, "max_parallel_agents": 2}
 MAX_PARALLEL_CAP = 2
@@ -183,6 +184,12 @@ def slots(record):
     return len(record.get("pending", [])) + sum(a["active"] for a in record.get("agents", {}).values())
 
 
+def executor_slots(state):
+    return sum(slots(record) for record in state["sessions"].values()) + sum(
+        task["reserved"] > 0 for task in state.get("codex_tasks", {}).values()
+    )
+
+
 def reserved(record, reserve, profile=None):
     pending = record.get("pending", [])
     return reserve * (len(pending) if profile is None else pending.count(profile)) + sum(
@@ -241,7 +248,7 @@ def _check_budget(event, project, policy):
     save_state(project, state)
 
     max_parallel = min(limit(policy, "default_parallel_agents"), limit(policy, "max_parallel_agents"))
-    total_slots = sum(slots(r) for r in state["sessions"].values())
+    total_slots = executor_slots(state)
     notice_text = " ".join(notices)
     prefix = notice_text + " " if notices else ""
     if total_slots >= max_parallel:
@@ -388,7 +395,9 @@ def _budget_cli(args, project):
                           "phase_reserved": sum(reserved(r, reserve) for r in state["sessions"].values()),
                           "weights": policy.get("budget_weights") or DEFAULT_WEIGHTS,
                           "agent_budget_per_session": limit(policy, "executor_budget_per_agent"),
-                          "active_or_pending": sum(slots(r) for r in state["sessions"].values()),
+                          "active_or_pending": executor_slots(state),
+                          "codex_budget_per_phase": limit(policy, "codex_budget_per_phase"),
+                          "codex_tasks": state.get("codex_tasks", {}),
                           "thresholds": state.get("thresholds", {}),
                           "sessions": state["sessions"], "recovery_delegations": state["recovery_delegations"],
                           "history": state["history"]}, indent=2, sort_keys=True))
@@ -398,11 +407,12 @@ def _budget_cli(args, project):
         if state["phase"] == args[1]:
             print("phase %s kept (%d weighted tokens used)" % (args[1], phase_used(state)))
             return 0
-        if any(slots(record) for record in state["sessions"].values()):
+        if executor_slots(state):
             return deny("cannot change phase while executors are active or pending")
         if any(entry["phase"] == args[1] for entry in state["history"]):
             return deny("cannot reset an archived phase budget")
-        if state["sessions"]:
+        if state["sessions"] or any(task["phase"] == state["phase"]
+                                    for task in state.get("codex_tasks", {}).values()):
             state["history"].append({"phase": state["phase"], "used_weighted": phase_used(state),
                                      "sessions": len(state["sessions"]),
                                      "session_ids": sorted(state["sessions"])})

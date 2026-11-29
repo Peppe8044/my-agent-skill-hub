@@ -24,3 +24,30 @@ mas salida, contando la entrada cacheada una sola vez. Conserva la reserva
 si falta telemetria. El timeout se pasa al proceso simulado. Los tokens
 ponderados de Claude, los tokens nativos de Codex y la cuota de ChatGPT son
 magnitudes separadas. El simulador carece de CLI y de lanzador de procesos.
+
+## Delegacion cooperativa 11.2
+
+`python scripts/delegation.py run TAREA.json` es el punto de entrada del Hub.
+La copia instalada se encuentra en `.agent-hub/bin/delegation.py`. Ejecutar
+desde la raiz del proyecto o indicar `--project RUTA` antes del subcomando.
+El arranque real esta cerrado hasta la aprobacion de seguridad descrita en el
+ADR 0008. La tarea usa los campos de `Task`; JSON representa `paths` y
+`acceptance` como listas.
+
+`python scripts/hub.py budget status` muestra los UUID, uso, cargos y reservas
+Codex junto a la contabilidad Claude. En proyectos instalados, ejecutar
+`python .claude/hooks/model_guard.py --budget status`. Codex reserva en
+`codex_budget_per_phase` y concilia entrada total mas salida. El resultado
+compacto incluye estado, uso disponible, resumen y referencias de evidencia.
+
+Recuperacion desde la terminal del operador, tras comprobar que el lanzador,
+el ejecutor y sus descendientes terminaron:
+
+```powershell
+python scripts/delegation.py recover UUID --confirm-stopped --usage INPUT CACHED OUTPUT
+python scripts/delegation.py recover UUID --confirm-stopped --charge-reservation
+```
+
+Usar la primera forma con evidencia de uso, y la segunda cuando el consumo
+permanece desconocido. Ambas mantienen el UUID consumido e impiden reusar la
+tarea. El cupo permanece ocupado si se interrumpe el proceso antes de conciliar.

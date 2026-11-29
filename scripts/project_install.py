@@ -395,6 +395,9 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
             ext_meta[rel] = hplan["meta"][rel]
     carry = set(carry) | hplan["carry"]
     for rel, dest in (("scripts/phase_report.py", ".agent-hub/bin/phase_report.py"),
+                      ("scripts/delegation.py", ".agent-hub/bin/delegation.py"),
+                      ("scripts/delegation_contract.py", ".agent-hub/bin/delegation_contract.py"),
+                      ("scripts/mcp_profiles.py", ".agent-hub/bin/mcp_profiles.py"),
                       ("templates/PHASE_REPORT.md", "docs/reports/PHASE_REPORT_TEMPLATE.md")):
         if (root / rel).is_file():
             add(dest, (root / rel).read_bytes())

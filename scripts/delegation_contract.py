@@ -13,6 +13,14 @@ def is_text(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def token_usage(input_tokens, cached_input_tokens, output_tokens):
+    counts = (input_tokens, cached_input_tokens, output_tokens)
+    if any(type(value) is not int or value < 0 for value in counts) or cached_input_tokens > input_tokens:
+        raise ValueError("invalid usage")
+    return {"input_tokens": input_tokens, "cached_input_tokens": cached_input_tokens,
+            "uncached_input_tokens": input_tokens - cached_input_tokens, "output_tokens": output_tokens}
+
+
 @dataclass(frozen=True)
 class Task:
     task_id: str
@@ -76,13 +84,7 @@ def read_result(task, returncode, jsonl):
                 answer = event["item"]["text"]
             if event["type"] == "turn.completed":
                 raw = event["usage"]
-                required = ("input_tokens", "cached_input_tokens", "output_tokens")
-                if not isinstance(raw, dict) or any(
-                    type(raw[key]) is not int or raw[key] < 0 for key in required
-                ) or raw["cached_input_tokens"] > raw["input_tokens"]:
-                    raise ValueError("invalid usage")
-                usage = {key: value for key, value in raw.items()
-                         if key.endswith("_tokens") and type(value) is int and value >= 0}
+                usage = token_usage(raw["input_tokens"], raw["cached_input_tokens"], raw["output_tokens"])
     except (AttributeError, ValueError, KeyError, TypeError):
         return Result(task.task_id, "incomplete", returncode)
     try:
@@ -96,7 +98,8 @@ def read_result(task, returncode, jsonl):
             raise ValueError("missing or out-of-scope evidence")
     except (ValueError, KeyError, TypeError):
         return Result(task.task_id, "incomplete", returncode, usage)
-    return Result(task.task_id, "completed", returncode, usage, payload["summary"], tuple(evidence))
+    return Result(task.task_id, "completed", returncode, usage, payload["summary"][:1000],
+                  tuple(dict.fromkeys(evidence)))
 
 
 class Simulation:

@@ -120,3 +120,10 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 
 - Contrato experimental y simulador local para el traspaso Opus–Codex.
 - Activacion del arranque controlado bloqueada por la frontera de shell.
+
+## Fase 11.2
+
+- Admitir delegaciones Codex cooperativas con el cupo compartido de Claude,
+  UUID persistente, presupuesto propio, telemetria y recuperacion explicita.
+- Heredar los archivos del lanzador, contrato y perfil minimal. Mantener el
+  arranque real cerrado hasta revision de seguridad aprobada.

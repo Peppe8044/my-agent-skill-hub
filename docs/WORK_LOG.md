@@ -287,3 +287,21 @@ La validacion externa y ECC quedo omitida por submodulos ausentes.
 El mantenedor debe decidir la frontera de ejecucion antes de activar el
 lanzador y conectar la reserva. Sin inferencia ni cambios en credenciales o
 configuracion global. Fase 11.2 sin iniciar.
+
+## Fase 11.2
+
+Inicio. Objetivo cooperativo sobre 414f49f. Se eligieron Python y las
+dependencias existentes para compartir la transaccion con el hook Claude.
+El ADR 0008 recoge el alcance y la activacion queda pendiente de revision.
+
+2026-11-29. Cierre de implementacion. Se integraron `scripts/delegation.py`,
+el contrato, los hooks de presupuesto, MODEL_POLICY, el instalador y sus
+pruebas. Se actualizaron hashes propios conservando las entradas externas
+del registro. Se eligio un cargo Codex de entrada total mas salida por fase,
+con UUID conservados entre fases y retencion de cupo al perder telemetria.
+ADR 0008 documenta la frontera cooperativa y CODEX.md el procedimiento del
+operador. Suite 180/180, foco 12/12, validate, report check, check-docs y diff
+check con salida 0. Los hashes de submodulos externos y ECC quedaron sin
+verificar. Se reviso la compuerta cerrada con pruebas sinteticas. Runtime
+real y consumo principal no medidos. El mantenedor debe aprobar la revision
+de seguridad antes de activar. No se inicia una fase posterior.
