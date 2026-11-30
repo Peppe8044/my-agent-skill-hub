@@ -80,3 +80,16 @@ usuario. La configuracion administrada prevalece sobre los overrides CLI.
 [Cargador 0.172.0](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/config/src/loader/mod.rs).
 
 [Job Objects en Windows](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects).
+
+
+## Fase 12.1
+
+| Hallazgo | Control aplicado | Riesgo residual |
+| --- | --- | --- |
+| PR 7 habilitaba red y entradas MCP en configuraciones antiguas | Plantilla local sin servidores, Apps y plugins desactivados y red de herramientas desactivada. El arranque independiente conserva el preflight de PR 11 y fija sandbox y aprobaciones por CLI | Efectividad del sandbox, red y credenciales pendiente de prueba en el runtime Codex |
+| Un TOML o un archivo Pixel Art existente puede pertenecer al proyecto | El instalador valida destinos y usa hashes, manifiesto, respaldos y propuestas en incoming | El operador debe reconciliar conflictos antes de lanzar. Los archivos del demo se editan en una copia |
+| PR 8 identifico permisos amplios incluso en el modo MCP reducido | Godot se usa por CLI local. El perfil MCP minimal se conserva | El motor ejecuta los scripts del proyecto. La verificacion usa el demo versionado |
+| Pillow se declara como dependencia del flujo Pixel Art | Se conserva el pin de PR 9 y la instalacion queda a cargo del proyecto. El Hub copia archivos y la herramienta valida formato, dimensiones y alfa | La sesion usa el Pillow existente para la prueba funcional. El pin requiere una prueba en un entorno autorizado |
+
+`REAL_LAUNCH_APPROVED = False`. Se preserva el bloqueo de la delegacion
+cooperativa de PR 11. Los riesgos pendientes del ADR 0008 siguen abiertos.

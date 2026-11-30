@@ -51,3 +51,16 @@ del mantenedor. Las reservas desconocidas requieren recuperacion del operador.
 - [ ] Antes de activar, verificar en el runtime objetivo el acceso efectivo
   a credenciales, la configuracion final y la red de herramientas.
 - [ ] Revision independiente y autorizacion explicita del mantenedor.
+
+
+## Fase 12.1
+
+1. Inventariar los cambios de PR 7, 8, 9 y 11 y registrar origen y descartes.
+2. Adaptar la configuracion segura de Codex y conectar el tipo Godot con la
+   instalacion gestionada, manteniendo el perfil MCP independiente.
+3. Verificar alta y actualizacion de proyectos, demo Pixel Art, suite y
+   gates. Registrar limitaciones del runtime y generar el reporte 12.1.
+
+Integracion, pruebas y reporte de 19 secciones completados. Suite final
+de 187 pruebas aprobadas. Quedan pendientes la revision del runtime real
+de Codex y la verificacion local de Pillow 13.0.0 en un entorno autorizado.

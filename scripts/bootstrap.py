@@ -140,7 +140,10 @@ def launch(target,environ=None,phase=None,root=None,*,client="claude",mcp_profil
         if phase:
             raise ValueError("--phase is supported by the Claude launcher")
         flags = codex_flags(executable, target, environ, desired)
-        return subprocess.call([executable, *flags], cwd=target, env=environ)
+        return subprocess.call(
+            [executable, "--sandbox", "workspace-write", "-a", "never",
+             "-c", "sandbox_workspace_write.network_access=false", *flags],
+            cwd=target, env=environ)
     # Pass the orchestrator's declared effort explicitly: a user-level modelSettings effort
     # (observed: xhigh) otherwise wins over the agent frontmatter for the main session.
     orchestrator=target/".claude/agents/orchestrator.md"

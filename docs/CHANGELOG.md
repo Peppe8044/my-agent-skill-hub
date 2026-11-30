@@ -136,3 +136,12 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - Validacion del ledger compartido y resumen del ejecutor marcado como
   contenido no confiable.
 - El generador de reportes admite identificadores de tres niveles.
+
+
+## Unreleased - fase 12.1
+
+- `new --kind godot` hereda Pixel Art y el demo headless con MCP minimal por defecto.
+  El instalador tambien reconoce proyectos con `project.godot` en la raiz.
+- Los proyectos instalados reciben la plantilla local de Codex. El lanzador
+  independiente aplica workspace-write, approval never y red de herramientas
+  desactivada. `doctor --codex-only` comprueba prerrequisitos locales.

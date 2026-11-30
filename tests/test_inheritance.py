@@ -98,12 +98,46 @@ class InheritanceTests(Isolated, unittest.TestCase):
                 project = hub.new_project("demo-" + kind, kind, directory=self.tmp / "new")
                 self.assert_inherited(project)
                 self.assert_enforced(project)
+                self.assertEqual(kind == "godot", (project / "tools/pixel-art/sprites.py").is_file())
+
+    def test_godot_cli_and_codex_settings_are_inherited_with_minimal_mcp(self):
+        project = hub.new_project("dungeon", "godot", directory=self.tmp)
+        manifest_path = project / ".agent-hub/manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual("minimal", manifest["mcp_profile"])
+        self.assertFalse((project / ".mcp.json").exists())
+        config = (project / ".codex/config.toml").read_text(encoding="utf-8")
+        self.assertIn('sandbox_mode = "workspace-write"\n', config)
+        self.assertIn('approval_policy = "never"\n', config)
+        self.assertIn("[sandbox_workspace_write]\nnetwork_access = false\n", config)
+        self.assertIn("[features]\napps = false\nplugins = false\n", config)
+        self.assertNotIn("mcp_servers", config)
+        tool = project / "tools/pixel-art/sprites.py"
+        demo = project / "tools/pixel-art/demo/project.godot"
+        self.assertEqual(manifest["files"][tool.relative_to(project).as_posix()], digest(tool.read_bytes()))
+        self.assertTrue(demo.is_file())
+        self.assertEqual(
+            ["00.txt", "01.txt", "02.txt", "03.txt"],
+            sorted(path.name for path in (demo.parent / "frames").glob("*.txt")),
+        )
+        result = subprocess.run([sys.executable, str(tool), "doctor"], cwd=project,
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("Pillow:", result.stdout)
+        config_path = project / ".codex/config.toml"
+        config_path.write_text("# local configuration\n", encoding="utf-8")
+        report = update(hub.ROOT, project)
+        self.assertEqual([".codex/config.toml"], report["installation"]["conflicts"])
+        self.assertEqual("# local configuration", config_path.read_text(encoding="utf-8").strip())
+        self.assertTrue((project / ".agent-hub/incoming/.codex/config.toml").is_file())
+        self.assertEqual("minimal", json.loads(manifest_path.read_text(encoding="utf-8"))["mcp_profile"])
 
     def test_game_project_install_inherits_and_phase_survives_new_session(self):
         project = self.tmp / "game"
         project.mkdir()
         (project / "project.godot").write_text("config_version=5\n", encoding="utf-8")
         install(hub.ROOT, project, "core", fetch_external=False)
+        self.assertTrue((project / "tools/pixel-art/sprites.py").is_file())
         self.assert_inherited(project)
         self.assertEqual(0, self.delegate(project, "researcher", sid="a").returncode)
         row = {"message": {"id": "m", "usage": {"input_tokens": 42000}}}  # that executor then spent 42000

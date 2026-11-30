@@ -47,7 +47,7 @@ REQUIRED = (
 MANDATORY_SKILLS = {"documentation-ledger", "token-budget"}
 PROJECT_KINDS = (
     "web", "api", "data-science", "data-pipeline", "automation", "sre",
-    "ai", "mobile", "cli", "existing"
+    "ai", "mobile", "cli", "godot", "existing"
 )
 
 
@@ -399,6 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     diag = sub.add_parser("doctor")
     diag.add_argument("--json", action="store_true")
+    diag.add_argument("--codex-only", action="store_true", help="Inspect standalone Codex prerequisites offline")
     sub.add_parser("validate")
     sub.add_parser("sync")
     boot = sub.add_parser("bootstrap")
@@ -449,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.cmd == "doctor":
-            checks = doctor_mod.doctor(ROOT, lambda notes: validate(ROOT, notes))
+            checks = doctor_mod.doctor(ROOT, lambda notes: validate(ROOT, notes), codex_only=args.codex_only)
             if args.json:
                 print(json.dumps(checks, indent=2))
             else:

@@ -198,3 +198,30 @@ Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y contr
   pasaron. check-docs reviso commits hasta HEAD y se verifico por separado
   que los dos archivos del ledger documental estan en los cambios locales.
   Validate omitio hashes externos y ECC por submodulos sin inicializar.
+
+
+## Fase 12.1
+
+- Alta limpia con `hub.py new --name dungeon-architect --kind godot`.
+  Se encontro el comando Pixel Art en el proyecto instalado. Manifiesto
+  `minimal` y sin archivo `.mcp.json`.
+- El CLI instalado renderizo cuatro fotogramas con Pillow 11.3.0, empaqueto
+  el atlas y valido el sprite RGBA de 32x32 y el atlas RGBA de 128x32.
+  El pin de Pillow 13.0.0 se conserva y queda sin ejecutar en esta fase.
+- Godot Steam 4.7.2 headless termino con salida 0 en version, importacion
+  y carga. `PIXEL_ART_OK` confirmo las cuatro celdas. El motor informo
+  errores de certificados y de escritura en `user://` bajo el sandbox.
+- `doctor --codex-only` y `validate` pasaron. La validacion omitio hashes
+  externos y ECC por falta de inicializacion de submodulos. Codex real
+  queda pendiente. Se ejercita su llamada de lanzamiento con dobles.
+- `check-docs --base origin/main` paso sobre los commits hasta HEAD.
+  Los cambios locales de CHANGELOG y WORK_LOG se comprueban en el diff.
+- Un segundo proyecto con el perfil explicito `gamedev` heredo Pixel Art
+  y conservo la lista MCP con `technical_docs`.
+- Suite completa final con `python -m unittest discover -s tests -q`.
+  Salida 0, 187 pruebas en 256.496 s en un reintento aislado. La primera
+  corrida de 187 pruebas (393.702 s) fallo por el marcador de un
+  descendiente y un directorio temporal ocupado en dos pruebas existentes
+  de delegacion en Windows. Los fallos no se reprodujeron.
+- `report check` y `git diff --check` pasaron. Las rutas nuevas tambien
+  pasaron la revision de whitespace con `git diff --no-index --check`.

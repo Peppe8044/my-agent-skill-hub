@@ -334,6 +334,21 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
         return lp(p)
     safe_path(".agent-hub/manifest.json")
     previous = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"files": {}}
+    codex_template = root / "templates/codex/config.toml"
+    if codex_template.is_file():
+        add(".codex/config.toml", codex_template.read_bytes())
+    project = _read_json(safe_path("project.json")) or {}
+    if project.get("kind") == "godot" or safe_path("project.godot").is_file():
+        prefix = "tools/pixel-art"
+        paths = [
+            "README.md", "requirements.txt", "sprites.py",
+            "demo/project.godot", "demo/check_import.gd",
+            "demo/creature.png", "demo/creature-sheet.png", "demo/palette.json",
+            "demo/frames/00.txt", "demo/frames/01.txt", "demo/frames/02.txt", "demo/frames/03.txt",
+        ]
+        for name in paths:
+            rel = f"{prefix}/{name}"
+            add(rel, (root / rel).read_bytes())
     prev_files = previous.get("files", {})
     prev_ext = previous.get("external", {}) if isinstance(previous.get("external"), dict) else {}
     policy_path = safe_path(POLICY_REL)

@@ -42,3 +42,15 @@ El mantenedor y el revisor independiente necesitan evidencia para decidir sobre
 el lanzador cooperativo. La entrega exige pruebas sinteticas de contencion,
 limites y recuperacion, y un informe de controles efectivos y pendientes.
 Compuerta real cerrada. Sin inferencia ni cambios de infraestructura.
+
+
+## Fase 12.1
+
+El mantenedor prepara el Hub candidato para el equipo de Dungeon Architect
+sobre PR 11 (f6d528f). Un proyecto Godot nuevo debe recibir Pixel Art y
+heredar los controles del Hub con MCP minimal. Codex independiente conserva
+workspace-write, approval never y red de herramientas deshabilitada.
+La evidencia sera una instalacion limpia, operaciones CLI sobre el demo y
+los gates del Hub. La compuerta real de delegacion permanece cerrada.
+El alcance se limita a las diferencias de los PR indicados y su adaptacion
+local. Sin inferencia, instalaciones de dependencias ni publicacion.

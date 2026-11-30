@@ -329,3 +329,30 @@ copias durante una edicion concurrente del lanzador. Las pruebas sobre
 la version final estable cubrieron bootstrap e instalacion. Pasaron
 validate, report check, check-docs y diff check. Para revertir, conservar
 el ledger y revertir los cambios versionados con la compuerta cerrada.
+
+
+## 2026-11-29 (America/Santiago) - Fase 12.1
+
+- Objetivo del mantenedor. Preparar una candidata local para Dungeon
+  Architect desde PR 11, base f6d528f.
+- Inventario acotado a los diffs de PR 7, 8, 9 y 11. `STACK_DECISION.md`
+  registra los commits, rutas, decisiones de integracion y compatibilidad.
+- `scripts/bootstrap.py`, `scripts/doctor.py`, `scripts/hub.py`,
+  `scripts/project_install.py` y `templates/codex/config.toml`
+  adaptan las capacidades locales de Codex y la instalacion Godot.
+  `stacks/catalog.json` y `tools/pixel-art/` aportan la toolchain.
+- Se probo sobre un proyecto generado por el CLI. Pixel Art produjo y
+  valido cuatro fotogramas con Pillow 11.3.0. Godot headless importo
+  ambos PNG y devolvio `PIXEL_ART_OK` y salida 0. La captura directa
+  del proceso resolvio el codigo de salida vacio de PowerShell.
+- `doctor --codex-only`, `validate` y `check-docs --base origin/main`
+  pasaron. Sin ejecuciones de inferencia ni arranque de Claude. Consumo
+  principal de entrada sin cache mas salida no medido. Cero ejecutores.
+- La revision de seguridad conserva el perfil MCP minimal, la compuerta
+  real cerrada y las restricciones de red y aprobacion. Los avisos de
+  Godot y las limitaciones de Codex y Pillow constan en QUALITY_REPORT
+  y SECURITY_REVIEW. El mantenedor recibe la candidata para revision.
+- Suite final aislada, 187 aprobadas en 256.496 s. QUALITY_REPORT conserva
+  el resultado del intento previo y los avisos del motor.
+- `report render` y `report latest` generaron 12.1. `report check` y
+  `git diff --check` pasaron. El arbol queda pendiente de commit local.

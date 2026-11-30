@@ -9,6 +9,20 @@ from tests.support import Isolated
 
 
 class BootstrapTests(Isolated, unittest.TestCase):
+    @patch("scripts.bootstrap.subprocess.call", return_value=0)
+    @patch("scripts.bootstrap.shutil.which", return_value="codex")
+    @patch("scripts.bootstrap.codex_flags", return_value=["--disable", "apps"])
+    def test_codex_launch_keeps_project_sandbox_and_minimal_profile(self, flags, which, call):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = hub.new_project("dungeon", "godot", Path(tmp))
+            self.assertEqual(0, launch(target, {}, client="codex"))
+        flags.assert_called_once_with("codex", target, {}, {})
+        self.assertEqual(
+            ["codex", "--sandbox", "workspace-write", "-a", "never",
+             "-c", "sandbox_workspace_write.network_access=false", "--disable", "apps"],
+            call.call_args.args[0],
+        )
+
     @patch("scripts.bootstrap.probe_memory", return_value={"state": "unreachable"})
     def test_bootstrap_and_tamper_detection(self, probe):
         with tempfile.TemporaryDirectory() as tmp:

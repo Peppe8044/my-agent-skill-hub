@@ -34,6 +34,20 @@ def status(checks, name):
 
 
 class DoctorTests(unittest.TestCase):
+    def test_codex_only_does_not_probe_other_services_or_clients(self):
+        def forbidden(*args, **kwargs):
+            self.fail("unexpected runtime probe in Codex-only diagnostics")
+
+        checks = doctor.doctor(hub.ROOT, lambda notes: [], runner=forbidden,
+                              environ={}, which=lambda name: name if name == "codex" else None,
+                              http_get=forbidden, godot_finder=forbidden, codex_only=True)
+        self.assertEqual(
+            {"validate", "python", "codex", "codex-template", "model-env"},
+            {check["name"] for check in checks},
+        )
+        self.assertEqual("OK", status(checks, "codex"))
+        self.assertEqual("OK", status(checks, "codex-template"))
+
     def test_docker_down_warns_and_gh_output_hidden(self):
         runner = Recorder()
         checks = run(runner)

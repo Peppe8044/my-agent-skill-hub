@@ -3,10 +3,21 @@
 El lanzador existente en PR 11 usa `scripts/bootstrap.py` y
 `scripts/mcp_profiles.py`. El perfil `minimal` inspecciona la configuracion
 efectiva, desactiva Apps y plugins y verifica que no haya MCP activos.
-El lanzador de PR 7 es interactivo, usa `workspace-write` y ofrece una opcion
-DPAPI para GitHub. El traspaso previsto requiere la sesion ChatGPT existente,
-`minimal`, `read-only` y `-a never`. Su activacion queda bloqueada segun
-[el ADR 0008](decisions/0008-controlled-codex-delegation.md).
+
+Para una sesion independiente del operador, usa
+`python scripts/hub.py launch --target RUTA --client codex --mcp-profile minimal`.
+Usa `python scripts/hub.py doctor --codex-only` para comprobar prerrequisitos
+locales sin iniciar clientes ni consultar servicios.
+El instalador entrega `.codex/config.toml` desde `templates/codex/config.toml`.
+El comando aplica `workspace-write`, `-a never` y red desactivada para las
+herramientas del sandbox. Si un TOML local difiere del gestionado, el
+instalador conserva el local y deja la propuesta en `.agent-hub/incoming`
+para reconciliacion. El perfil MCP del lanzador se aplica a sesiones iniciadas
+mediante el Hub.
+
+El traspaso cooperativo requiere la sesion ChatGPT existente, `minimal`,
+`read-only` y `-a never`. Su activacion queda bloqueada segun el ADR 0008.
+[Decision sobre delegacion controlada](decisions/0008-controlled-codex-delegation.md).
 
 ## Contrato simulado
 
