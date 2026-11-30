@@ -71,8 +71,8 @@ def codex_query(executable, target, environ, args):
     return result.stdout
 
 
-def codex_inventory(executable, target, environ, flags):
-    output = codex_query(executable, target, environ, ["mcp", "list", "--json", *flags])
+def codex_inventory(query, flags):
+    output = query(["mcp", "list", "--json", *flags])
     try:
         rows = json.loads(output)
         return {row["name"]: row for row in rows}
@@ -80,14 +80,17 @@ def codex_inventory(executable, target, environ, flags):
         raise ValueError("Unexpected Codex MCP inventory") from None
 
 
-def codex_flags(executable, target, environ, desired):
+def codex_flags(executable, target, environ, desired, *, query=None):
+    if query is None:
+        def query(args):
+            return codex_query(executable, target, environ, args)
     flags = ["--disable", "apps", "--disable", "plugins"]
-    feature_rows = codex_query(executable, target, environ, ["features", "list", *flags])
+    feature_rows = query(["features", "list", *flags])
     feature_states = {fields[0]: fields[-1] for line in feature_rows.splitlines()
                       if (fields := line.split()) and fields[0] in (b"apps", b"plugins")}
     if feature_states != {b"apps": b"false", b"plugins": b"false"}:
         raise ValueError("Codex Apps and plugins could not be disabled")
-    before = codex_inventory(executable, target, environ, flags)
+    before = codex_inventory(query, flags)
     keep = set()
     for name, expected in desired.items():
         candidates = [candidate for candidate, row in before.items()
@@ -105,7 +108,7 @@ def codex_flags(executable, target, environ, desired):
             if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
                 raise ValueError("Cannot safely override a Codex MCP server name")
             flags += ["-c", f"mcp_servers.{name}.enabled=false"]
-    after = codex_inventory(executable, target, environ, flags)
+    after = codex_inventory(query, flags)
     if {name for name, row in after.items() if row["enabled"]} != keep:
         raise ValueError("Codex MCP profile could not be applied")
     return flags

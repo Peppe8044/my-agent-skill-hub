@@ -50,3 +50,11 @@ activacion. Se excluyeron inferencia e infraestructura de la verificacion 11.2.
 Para revertir, detener delegaciones administradas, conciliar reservas y revertir
 los archivos versionados. Conservar el estado para auditoria. Una version
 anterior del hook desconoce los cupos Codex y debe usarse con su lanzador cerrado.
+
+### Evidencia posterior, fase 11.3.1
+
+En Windows el lanzador usa un Job Object asignado antes de iniciar el
+ejecutable objetivo. Cerrar el Job termina sus procesos. La revision del
+binario objetivo debe confirmar compatibilidad efectiva del sandbox, la red
+de herramientas y el aislamiento del almacen de autenticacion. Consultar
+SECURITY_REVIEW.md antes de considerar la activacion.

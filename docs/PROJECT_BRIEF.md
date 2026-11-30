@@ -35,3 +35,10 @@ ledger. Se acepta admision cooperativa compartida, UUID persistentes,
 presupuestos por proveedor y recuperacion explicita. Verificar en procesos
 sinteticos, con el lanzador real cerrado hasta revision de seguridad. El
 alcance excluye mediacion obligatoria del SO, inferencia e infraestructura.
+
+## Fase 11.3.1
+
+El mantenedor y el revisor independiente necesitan evidencia para decidir sobre
+el lanzador cooperativo. La entrega exige pruebas sinteticas de contencion,
+limites y recuperacion, y un informe de controles efectivos y pendientes.
+Compuerta real cerrada. Sin inferencia ni cambios de infraestructura.

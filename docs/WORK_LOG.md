@@ -305,3 +305,27 @@ check con salida 0. Los hashes de submodulos externos y ECC quedaron sin
 verificar. Se reviso la compuerta cerrada con pruebas sinteticas. Runtime
 real y consumo principal no medidos. El mantenedor debe aprobar la revision
 de seguridad antes de activar. No se inicia una fase posterior.
+
+## 2026-11-29 | Fase 11.3.1
+
+Base 2b53d64, PR 11. Preparar el lanzador para revision independiente.
+Cambios en scripts/delegation.py, scripts/delegation_contract.py,
+scripts/mcp_profiles.py, el hook model_guard y sus registros. Se mantuvieron
+Python y los mecanismos de admision existentes. Se acoto el I/O con pipes
+y se uso un Job Object nativo antes de liberar el ejecutable en Windows.
+Pruebas focalizadas de delegacion, contrato, perfiles y hooks: 46 aprobadas.
+Se actualizo el hash local conservando el inventario ECC versionado. El
+renderizador admite informes como 11.3.1. Evidencia
+restante en QUALITY_REPORT.md y reports/PHASE_11_3_1_REPORT.md.
+
+El mantenedor y el revisor independiente deben comprobar el acceso efectivo
+a credenciales, las capas de configuracion y la red del sandbox objetivo.
+La compuerta REAL_LAUNCH_APPROVED queda en False. Inferencia e invocaciones
+de ejecutores reales: cero. Consumo del orquestador: no medido.
+
+La suite final paso 184 pruebas. En corridas intermedias se detectaron
+dos errores de bootstrap por el hash anterior y una discrepancia de
+copias durante una edicion concurrente del lanzador. Las pruebas sobre
+la version final estable cubrieron bootstrap e instalacion. Pasaron
+validate, report check, check-docs y diff check. Para revertir, conservar
+el ledger y revertir los cambios versionados con la compuerta cerrada.

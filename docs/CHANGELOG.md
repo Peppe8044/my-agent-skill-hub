@@ -127,3 +127,12 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
   UUID persistente, presupuesto propio, telemetria y recuperacion explicita.
 - Heredar los archivos del lanzador, contrato y perfil minimal. Mantener el
   arranque real cerrado hasta revision de seguridad aprobada.
+
+## Fase 11.3.1
+
+- Contencion del arbol de procesos con Job Object en Windows y pipes acotados.
+- Comprobacion de version, configuracion explicita y preflight acotado para
+  la ruta de delegacion Codex. Compuerta de ejecucion real cerrada.
+- Validacion del ledger compartido y resumen del ejecutor marcado como
+  contenido no confiable.
+- El generador de reportes admite identificadores de tres niveles.

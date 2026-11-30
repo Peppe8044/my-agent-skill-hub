@@ -42,3 +42,12 @@ Completados la matriz de CLI, los hashes de archivos gestionados, la preservacio
 Verificado con 180 pruebas, validacion del Hub y reporte determinista.
 La revision del binario real y la aprobacion de activacion quedan pendientes
 del mantenedor. Las reservas desconocidas requieren recuperacion del operador.
+
+## Fase 11.3.1
+
+- [x] Revisar confiabilidad del arbol de procesos, presupuesto compartido,
+  recuperacion, argumentos y salidas del ejecutor.
+- [x] Preparar correcciones locales y evidencia reproducible para el revisor.
+- [ ] Antes de activar, verificar en el runtime objetivo el acceso efectivo
+  a credenciales, la configuracion final y la red de herramientas.
+- [ ] Revision independiente y autorizacion explicita del mantenedor.

@@ -7,6 +7,7 @@ import re
 from subprocess import TimeoutExpired
 from threading import Lock
 from uuid import UUID
+import unicodedata
 
 
 def is_text(value):
@@ -36,7 +37,7 @@ class Task:
     def __post_init__(self):
         if str(UUID(self.task_id)) != self.task_id:
             raise ValueError("expected a canonical task UUID")
-        if self.executor != "codex" or not re.fullmatch(r"[A-Za-z0-9._-]+", self.model):
+        if self.executor != "codex" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", self.model):
             raise ValueError("invalid executor or model")
         if self.effort not in {"low", "medium", "high"}:
             raise ValueError("invalid effort")
@@ -85,7 +86,7 @@ def read_result(task, returncode, jsonl):
             if event["type"] == "turn.completed":
                 raw = event["usage"]
                 usage = token_usage(raw["input_tokens"], raw["cached_input_tokens"], raw["output_tokens"])
-    except (AttributeError, ValueError, KeyError, TypeError):
+    except (AttributeError, ValueError, KeyError, TypeError, RecursionError):
         return Result(task.task_id, "incomplete", returncode)
     try:
         payload = json.loads(answer)
@@ -96,9 +97,11 @@ def read_result(task, returncode, jsonl):
             path not in task.paths for path in evidence
         ):
             raise ValueError("missing or out-of-scope evidence")
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         return Result(task.task_id, "incomplete", returncode, usage)
-    return Result(task.task_id, "completed", returncode, usage, payload["summary"][:1000],
+    summary = "".join(" " if unicodedata.category(char).startswith("C") else char
+                      for char in payload["summary"][:1000])
+    return Result(task.task_id, "completed", returncode, usage, summary,
                   tuple(dict.fromkeys(evidence)))
 
 

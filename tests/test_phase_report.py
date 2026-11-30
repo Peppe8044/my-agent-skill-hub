@@ -124,25 +124,26 @@ class PhaseReportTests(unittest.TestCase):
         self.assertEqual(("04", "04_1", "04.1"), (pr.phase_label(4), pr.phase_label("4.1"), pr.phase_label("4.1", ".")))
         d = self.tmp / "sub"
         d.mkdir()
-        for name in ("PHASE_04_REPORT.md", "PHASE_04_1_REPORT.md", "PHASE_03_REPORT.md"):
+        for name in ("PHASE_04_REPORT.md", "PHASE_04_1_REPORT.md", "PHASE_04_1_2_REPORT.md",
+                     "PHASE_03_REPORT.md"):
             (d / name).write_text(name + chr(10), encoding="utf-8")
         self.assertEqual(pr.main(["latest", "--dir", str(d)]), 0)
-        self.assertIn("Copia de PHASE_04_1_REPORT.md", (d / "LATEST_REPORT.md").read_text(encoding="utf-8"))
+        self.assertIn("Copia de PHASE_04_1_2_REPORT.md", (d / "LATEST_REPORT.md").read_text(encoding="utf-8"))
 
     def test_check_detects_drift(self):
         d = self.tmp / "docs"
         data = sample()
         data["brief_latest"] = True
-        self.write_data(data, folder="docs/data")
-        data_path = d / "data" / "PHASE_04.json"
+        data["phase"] = "4.1.2"
+        data_path = self.write_data(data, name="PHASE_04_1_2.json", folder="docs/data")
         self.assertEqual(pr.main(["render", "--data", str(data_path), "--usage-dir", self.no_usage]), 0)
         self.assertEqual(pr.main(["latest", "--dir", str(d)]), 0)
         latest = (d / "LATEST_REPORT.md").read_text(encoding="utf-8")
-        self.assertIn("[Reporte completo](PHASE_04_REPORT.md)", latest)
+        self.assertIn("[Reporte completo](PHASE_04_1_2_REPORT.md)", latest)
         self.assertNotIn("## 1.", latest)
         check = ["check", "--dir", str(d), "--usage-dir", self.no_usage]
         self.assertEqual(pr.main(check), 0)
-        report = d / "PHASE_04_REPORT.md"
+        report = d / "PHASE_04_1_2_REPORT.md"
         report.write_text(report.read_text(encoding="utf-8") + "drift\n", encoding="utf-8")
         self.assertEqual(pr.main(check), 1)
 

@@ -179,3 +179,22 @@ Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y contr
   `check-docs --base origin/main` tambien paso sobre commits hasta HEAD.
 - Runtime real pendiente. Las pruebas ejecutaron Python sintetico. El uso
   principal sin cache mas salida quedo sin medir.
+
+## Fase 11.3.1
+
+- Delegacion, contrato, perfiles y hooks: 46 pruebas aprobadas en 85.080 s.
+  En Windows se ejercito un descendiente sintetico tanto en timeout como
+  en cancelacion, ademas de un proceso que excede el limite de stdout.
+- Generador de reportes: 12 pruebas aprobadas. Incluye render, seleccion
+  de latest y deteccion de deriva para identificadores de tres niveles.
+- Revision estatica del tag rust-v0.172.0 de Codex. El preflight se probo
+  con sustitutos. No se ejecuto el binario Codex ni se inspecciono su
+  almacen de autenticacion. Consultar SECURITY_REVIEW.md para los bloqueos.
+- Prueba sintetica adicional. Windows entrego 64 KiB UTF-8 intactos por
+  stdin y rechazo una solicitud de 64 KiB mas un byte.
+- Suite completa con python -m unittest discover -s tests -q. Salida 0,
+  184 pruebas en 322.057 s sobre la version final.
+- validate, report check, check-docs --base origin/main y git diff --check
+  pasaron. check-docs reviso commits hasta HEAD y se verifico por separado
+  que los dos archivos del ledger documental estan en los cambios locales.
+  Validate omitio hashes externos y ECC por submodulos sin inicializar.

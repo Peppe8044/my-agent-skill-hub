@@ -142,14 +142,35 @@ def weighted(usage, weights):
     return int(round(sum(float(weights.get(k, DEFAULT_WEIGHTS[k])) * usage.get(k, 0) for k in FIELDS)))
 
 
+def unique_state_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate budget state field")
+    return fields
+
+
+def validate_codex_entries(tasks):
+    if not isinstance(tasks, dict):
+        raise ValueError("invalid Codex ledger")
+    for entry in tasks.values():
+        if not isinstance(entry, dict) or not isinstance(entry.get("phase"), str):
+            raise ValueError("invalid Codex ledger entry")
+        reserved, charged = entry.get("reserved"), entry.get("charged")
+        if (type(reserved) is not int or type(charged) is not int
+                or min(reserved, charged) < 0 or (reserved and charged)
+                or (reserved == 0 and entry.get("status") == "running")):
+            raise ValueError("invalid Codex accounting")
+
+
 def load_state(project):
     try:
         with open(os.path.join(project, STATE_REL), encoding="utf-8") as handle:
-            state = json.load(handle)
+            state = json.load(handle, object_pairs_hook=unique_state_fields)
     except FileNotFoundError:
         state = {}
     if not isinstance(state, dict):
         raise ValueError("invalid budget state")
+    validate_codex_entries(state.get("codex_tasks", {}))
     state.setdefault("phase", "unassigned")
     state.setdefault("sessions", {})
     state.setdefault("recovery_delegations", 0)

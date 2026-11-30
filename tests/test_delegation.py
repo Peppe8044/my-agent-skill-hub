@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from scripts.delegation import Ledger, ROOT, codex_command, codex_process, guard, main, run_process
+from scripts.delegation import Ledger, ROOT, codex_command, codex_process, find_codex, guard, main, run_process
 from scripts.delegation_contract import Task
 
 
@@ -122,48 +122,97 @@ class DelegationTests(unittest.TestCase):
         other = replace(task, task_id=str(uuid4()))
         self.assertEqual("insufficient_budget", self.ledger.run(other, None).status)
 
-    def test_cancel_retains_reservation(self):
-        with patch("scripts.delegation.subprocess.Popen") as popen:
-            child = popen.return_value
-            child.wait.side_effect = [KeyboardInterrupt, -1]
+    def assert_tree_terminated(self, *, cancelled):
+        marker = self.project / "survived"
+        ready = self.project / "descendant-ready"
+        descendant = (f"from pathlib import Path; import time; Path({str(ready)!r}).touch(); "
+                      f"time.sleep(4); Path({str(marker)!r}).touch()")
+        parent = ("import subprocess, sys, time; "
+                  f"subprocess.Popen([sys.executable, '-c', {descendant!r}]); time.sleep(30)")
+        command = [sys.executable, "-c", parent]
+        original_wait = subprocess.Popen.wait
 
-            def interrupted(task, *, timeout):
-                return run_process(["synthetic"], "", timeout=timeout, cwd=self.project, env=None)
+        def interrupt(child, timeout=None):
+            if ready.exists() and timeout is not None and timeout <= 0.05:
+                raise KeyboardInterrupt
+            return original_wait(child, timeout)
 
-            self.assertEqual("cancelled", self.ledger.run(self.task, interrupted).status)
-            child.kill.assert_called_once()
-            self.assertEqual(30, guard.load_state(self.project)["codex_tasks"][self.task.task_id]["reserved"])
+        with patch.object(subprocess.Popen, "wait", interrupt if cancelled else original_wait):
+            with self.assertRaises(KeyboardInterrupt if cancelled else subprocess.TimeoutExpired):
+                run_process(command, "", timeout=2, cwd=self.project, env=None)
+        self.assertTrue(ready.exists())
+        time.sleep(4)
+        self.assertFalse(marker.exists())
+
+    def test_timeout_terminates_descendants(self):
+        self.assert_tree_terminated(cancelled=False)
+
+    def test_cancel_terminates_descendants(self):
+        self.assert_tree_terminated(cancelled=True)
+
+    def test_output_limit_and_corrupt_ledger(self):
+        def flood(task, *, timeout):
+            return run_process([sys.executable, "-c", "while True: print('x' * 4096)"],
+                               "", timeout=timeout, cwd=self.project, env=None)
+
+        with patch("scripts.delegation.MAX_OUTPUT_BYTES", 8192):
+            self.assertEqual("output_limit", self.ledger.run(self.task, flood).status)
+        path = Path(self.ledger.path)
+        state = guard.load_state(self.project)
+        self.assertEqual(30, state["codex_tasks"][self.task.task_id]["reserved"])
+        state["codex_tasks"][self.task.task_id]["reserved"] = -1
+        path.write_text(json.dumps(state), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "invalid Codex accounting"):
+            self.ledger.reserve(replace(self.task, task_id=str(uuid4())))
+
+    def test_model_cannot_be_parsed_as_a_flag(self):
+        with self.assertRaisesRegex(ValueError, "invalid executor or model"):
+            replace(self.task, model="--help")
+
+    def test_codex_discovery_ignores_relative_and_project_path_entries(self):
+        with TemporaryDirectory() as folder, \
+                patch("scripts.delegation.os.get_exec_path", return_value=[".", str(self.project), folder]), \
+                patch("scripts.delegation.shutil.which", return_value=True) as which:
+            name = "codex.exe" if os.name == "nt" else "codex"
+            expected = str((Path(folder) / name).resolve())
+            self.assertEqual(expected, find_codex(self.project))
+            which.assert_called_once_with(expected)
 
     def test_command_and_default_gate(self):
         command = codex_command("synthetic", ["--disable", "apps"], self.task)
         self.assertEqual(["--sandbox", "read-only", "--ephemeral", "--json", "--model", "synthetic", "-"],
-                         command[command.index("exec") + 1:])
-        self.assertIn("never", command)
+                         command[command.index("--sandbox"):])
+        self.assertIn('approval_policy="never"', command)
+        self.assertIn("--ignore-user-config", command)
+        self.assertIn("--ignore-rules", command)
         self.assertIn("sandbox_workspace_write.network_access=false", command)
         with patch.dict(os.environ, {"AGENT_HUB_CODEX_ENABLED": "1"}), \
-                patch("scripts.delegation.shutil.which") as which:
+                patch("scripts.delegation.find_codex") as which:
             self.assertEqual(2, main(["--project", str(self.project), "run", "missing.json"]))
             which.assert_not_called()
         self.assertFalse(Path(self.ledger.path).exists())
 
     def test_preflight_reuses_chatgpt_login_and_minimal_profile(self):
         with patch("scripts.delegation.REAL_LAUNCH_APPROVED", True), \
-                patch("scripts.delegation.shutil.which", return_value="synthetic"), \
+                patch("scripts.delegation.find_codex", return_value="synthetic"), \
                 patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic", "CODEX_HOME": "synthetic-home"}), \
-                patch("scripts.delegation.subprocess.run") as preflight, \
                 patch("scripts.delegation.codex_flags", return_value=["--disable", "apps"]) as profile, \
-                patch("scripts.delegation.run_process", return_value=(0, "")) as process:
-            preflight.return_value = subprocess.CompletedProcess([], 0, b"API key configured")
+                patch("scripts.delegation.run_process") as process:
+            process.side_effect = [(0, "codex-cli 0.171.0")]
+            with self.assertRaisesRegex(ValueError, "unsupported Codex CLI version"):
+                codex_process(self.project)
+            process.side_effect = [(0, "codex-cli 0.172.0"), (0, "API key configured")]
             with self.assertRaisesRegex(ValueError, "existing ChatGPT login"):
                 codex_process(self.project)
             profile.assert_not_called()
-            preflight.return_value = subprocess.CompletedProcess([], 0, b"Logged in using ChatGPT\n")
+            process.side_effect = [(0, "codex-cli 0.172.0"), (0, "Logged in using ChatGPT\n"), (0, "")]
             invoke = codex_process(self.project)
-            self.assertEqual(["synthetic", "login", "status"], preflight.call_args.args[0])
-            env = preflight.call_args.kwargs["env"]
+            self.assertEqual(["synthetic", "login", "status"], process.call_args.args[0])
+            env = process.call_args.kwargs["env"]
+            self.assertTrue(process.call_args.kwargs["merge_stderr"])
             self.assertEqual("synthetic-home", env["CODEX_HOME"])
             self.assertNotIn("OPENAI_API_KEY", env)
-            profile.assert_called_once_with("synthetic", self.project, env, {})
+            self.assertEqual(("synthetic", self.project, env, {}), profile.call_args.args)
             invoke(self.task, timeout=self.task.timeout_seconds)
             self.assertIn(self.task.task_id, process.call_args.args[1])
             self.assertEqual(self.task.timeout_seconds, process.call_args.kwargs["timeout"])

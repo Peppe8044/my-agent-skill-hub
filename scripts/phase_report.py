@@ -166,7 +166,7 @@ def usage_by_role(doc):
 def render(data, usage_dir=None, repo="."):
     phase = data.get("phase") if isinstance(data, dict) else None
     valid = (isinstance(phase, int) and not isinstance(phase, bool)) or (
-        isinstance(phase, str) and re.fullmatch(r"[0-9]+(?:[.][0-9]+)?", phase))
+        isinstance(phase, str) and re.fullmatch(r"[0-9]+(?:[.][0-9]+){0,2}", phase))
     if not valid or not data.get("title"):
         raise ValueError("el JSON requiere 'phase' (entero o subfase como \"4.1\") y 'title'")
     g = data.get
@@ -206,23 +206,19 @@ def render(data, usage_dir=None, repo="."):
     return text
 
 
-def phase_parts(phase):
-    """Phase 4 -> (4, 0); sub-phase "4.1" -> (4, 1)."""
-    major, _, minor = str(phase).partition(".")
-    return int(major), int(minor or 0)
-
-
 def phase_label(phase, sep="_"):
-    major, minor = phase_parts(phase)
-    return f"{major:02d}" + (f"{sep}{minor}" if minor else "")
+    major, *subphases = map(int, str(phase).split("."))
+    if subphases == [0]:
+        subphases.clear()
+    return sep.join([f"{major:02d}", *map(str, subphases)])
 
 
 def find_reports(directory):
     found = {}
     for path in Path(directory).glob("PHASE_*_REPORT.md"):
-        match = re.fullmatch(r"PHASE_(\d+)(?:_(\d+))?_REPORT\.md", path.name)
+        match = re.fullmatch(r"PHASE_([0-9]+(?:_[0-9]+){0,2})_REPORT\.md", path.name)
         if match:
-            found[(int(match.group(1)), int(match.group(2) or 0))] = path
+            found[tuple(map(int, match.group(1).split("_")))] = path
     return found
 
 

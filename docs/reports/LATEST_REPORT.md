@@ -1,6 +1,6 @@
-# Fase 11.2 ? Delegacion cooperativa controlada
+# Fase 11.3.1 ? Revision de seguridad del lanzador
 
-- Ledger persistente bajo bloqueo compartido con Claude. Conciliacion por UUID y recuperacion explicita.
-- Lanzador heredado con compuerta de codigo cerrada. Verificacion con procesos sinteticos.
+- Job Object Windows y pipes acotados, con verificacion sintetica de timeout, cancelacion y exceso de salida.
+- El aislamiento de credenciales, la configuracion efectiva y la red de herramientas del runtime objetivo bloquean la activacion.
 
-[Reporte completo](PHASE_11_2_REPORT.md)
+[Reporte completo](PHASE_11_3_1_REPORT.md)
