@@ -1,7 +1,5 @@
-# Fase 12.1 ? Consolidacion Game Studio Core
+# Fase 12.2 ? Aislamiento de la verificación de hooks
 
-- Un proyecto nuevo de tipo Godot hereda el CLI Pixel Art y su demo con el perfil MCP minimal.
-- La prueba headless verifico la importacion, la textura RGBA y las cuatro celdas del atlas generado.
-- Codex independiente usa workspace-write y approval never, con red de herramientas desactivada. La compuerta de delegacion real sigue cerrada.
+- verify ejecutaba model_guard con CLAUDE_PROJECT_DIR apuntando al proyecto real. La primera prueba reservaba researcher en hooks-verify. La segunda alcanzaba el límite de concurrencia y devolvía benign_exit=2.
 
-[Reporte completo](PHASE_12_1_REPORT.md)
+[Reporte completo](PHASE_12_2_REPORT.md)

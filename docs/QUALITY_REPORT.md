@@ -1,5 +1,13 @@
 # QUALITY_REPORT — my-agent-skill-hub
 
+## Fase 12.2 — Verificación de hooks
+
+- 45 pruebas focalizadas y 190 pruebas en la suite completa aprobadas. También pasó la prueba aislada con el fixture final del ledger existente.
+- `validate`, `report check` y `git diff --check` aprobados. `validate` omitió las comprobaciones externas y de ECC por falta de submódulos inicializados.
+- Las regresiones comprueban dos verificaciones consecutivas, preservación byte por byte de un ledger con consumo y reservas, y ausencia de creación del ledger cuando no existe.
+- Se cubren también un archivo de soporte alterado, un registro `SubagentStop` ausente y la aplicación de la política instalada.
+- El laboratorio existente y `indie-game-studio` quedaron fuera de la verificación. `REAL_LAUNCH_APPROVED = False`.
+
 ## Fase 4 — ECC selectivo, hooks, presupuesto de tokens e informes (rama `feat/ecc-hooks-integration`)
 
 - **Pruebas:**

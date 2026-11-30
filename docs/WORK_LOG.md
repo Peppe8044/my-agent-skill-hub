@@ -356,3 +356,11 @@ el ledger y revertir los cambios versionados con la compuerta cerrada.
   el resultado del intento previo y los avisos del motor.
 - `report render` y `report latest` generaron 12.1. `report check` y
   `git diff --check` pasaron. El arbol queda pendiente de commit local.
+
+## Fase 12.2 — Aislamiento de verify
+
+- En la base `e38002f` de PR 12, la prueba benigna de `model_guard` dejaba una reserva `researcher` en la sesión `hooks-verify` del ledger objetivo. Una segunda corrida alcanzaba el límite de concurrencia.
+- `scripts/hooks_manager.py` verifica registros por evento y matcher y comprueba hashes en origen. Ejecuta las copias de los hooks con la política y las entradas instaladas del perfil en un proyecto temporal, que recibe cualquier estado sintético.
+- `tests/test_hooks_manager.py` cubre ambas condiciones del ledger, resultados repetibles y detección de cambios en soporte, registro y política local.
+- Pasaron 45 pruebas focalizadas, la regresión aislada con el fixture final, las 190 pruebas de la suite, `validate`, `report check` y `git diff --check`. Las comprobaciones externas y de ECC se omitieron porque los submódulos no están inicializados.
+- La evidencia y limitaciones quedan en `docs/reports/PHASE_12_2_REPORT.md`. Entrega para revisión local con `REAL_LAUNCH_APPROVED = False`.

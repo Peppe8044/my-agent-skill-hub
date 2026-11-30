@@ -170,10 +170,53 @@ class HooksInstallTests(Isolated, unittest.TestCase):
 
     def test_verify_guards(self):
         self.go()
-        out = hm.verify(hub.ROOT, self.p)
+        ledger = self.p / ".agent-hub/budget/state.json"
+        self.assertFalse(ledger.exists())
+        out = self.verify_twice()
         for hid in ("own:model-guard", "own:command-guard", "own:file-guard", "own:usage-tracker"):
             self.assertEqual("pass", out["results"][hid]["status"], out["results"][hid])
+        self.assertFalse(ledger.parent.exists())
+
+    def verify_twice(self):
+        out = hm.verify(hub.ROOT, self.p)
         self.assertTrue(out["ok"])
+        self.assertEqual(out, hm.verify(hub.ROOT, self.p))
+        return out
+
+    def test_verify_preserves_existing_budget(self):
+        self.go()
+        ledger = self.p / ".agent-hub/budget/state.json"
+        ledger.parent.mkdir(parents=True)
+        original = (b'{"sessions":{"real":{"agents":{"a":{"profile":"researcher","weighted":120}},'
+                    b'"pending":["researcher"],"weighted":120}}}\n')
+        ledger.write_bytes(original)
+        self.verify_twice()
+        self.assertEqual(original, ledger.read_bytes())
+        self.assertEqual([ledger], list(ledger.parent.iterdir()))
+
+    def test_verify_checks_installed_support_file_and_registration(self):
+        self.go()
+        support = self.p / ".claude/hooks/token_usage.py"
+        support.write_bytes(support.read_bytes() + b"\n# changed\n")
+        result = hm.verify(hub.ROOT, self.p)
+        self.assertFalse(result["ok"])
+        self.assertIn("sha256 mismatch", result["results"][hm.MODEL_GUARD]["detail"])
+        settings = hm._read_settings(self.p / ".claude/settings.json")
+        del settings["hooks"]["SubagentStop"]
+        self.write_settings(settings)
+        result = hm.verify(hub.ROOT, self.p)
+        self.assertFalse(result["ok"])
+        self.assertIn("registration", result["results"]["own:usage-tracker"]["detail"])
+
+    def test_verify_uses_installed_policy(self):
+        self.go()
+        path = self.p / "MODEL_POLICY.json"
+        policy = hm._json(path)
+        policy["mandatory_agent_skills"] = ["missing-skill"]
+        path.write_text(json.dumps(policy), encoding="utf-8")
+        result = hm.verify(hub.ROOT, self.p)
+        self.assertFalse(result["ok"])
+        self.assertEqual(2, result["results"][hm.MODEL_GUARD]["benign_exit"])
 
 
 if __name__ == "__main__":

@@ -526,47 +526,88 @@ def _backup_toggle(target, settings_path, new_bytes):
     return backup_id
 
 
-def _run_hook(hook, target, payload, project_dir=None):
-    script = Path(target) / hook["install_paths"][0]
+def _run_hook(hook, project, payload):
+    script = project / hook["install_paths"][0]
     exe = sys.executable if hook["runtime"] == "python" else "node"
     import os
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project_dir or target))
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project))
     r = subprocess.run([exe, str(script)], input=json.dumps(payload), capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", env=env, timeout=30)
+                       encoding="utf-8", errors="replace", cwd=project, env=env, timeout=30)
     return r.returncode
+
+
+def _copy_model_inputs(target, project):
+    policy = _json(target / "MODEL_POLICY.json")
+    paths = ["MODEL_POLICY.json", ".claude/agents/researcher.md"]
+    skills = policy.get("mandatory_agent_skills")
+    for name in ["token-budget", *(skills if isinstance(skills, list) else [])]:
+        if isinstance(name, str) and re.fullmatch(r"[\w-]+", name):
+            rel = f".claude/skills/{name}/SKILL.md"
+            if (target / rel).is_file():
+                paths.append(rel)
+    for rel in paths:
+        dest = project / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(target / rel, dest)
 
 
 def verify(hub_root, target, which=shutil.which):
     hub_root, target = Path(hub_root), Path(target)
     registry = load_registry(hub_root)
-    cmds = set(_settings_commands(_read_settings(target / ".claude/settings.json")))
+    settings = _read_settings(target / ".claude/settings.json")
+    registrations = {
+        (event, group.get("matcher", ""), hook.get("command"))
+        for event, groups in (settings.get("hooks") or {}).items()
+        if isinstance(groups, list)
+        for group in groups if isinstance(group, dict) and isinstance(group.get("hooks"), list)
+        for hook in group["hooks"] if isinstance(hook, dict) and hook.get("type") == "command"
+    } if isinstance(settings.get("hooks"), dict) else set()
+    cmds = _settings_commands(settings)
     disabled = set(read_state(target))
     results = {}
-    tmp = tempfile.mkdtemp(prefix="hookverify-")
-    try:
-        eslint = Path(tmp) / ".eslintrc.json"
+    with tempfile.TemporaryDirectory(prefix="hookverify-") as tmp:
+        project = Path(tmp).resolve()
+        eslint = project / ".eslintrc.json"
         eslint.write_text("{}\n", encoding="utf-8")
-        tproj = str(target)
         # Empty session transcript: measurable (0 executor tokens), so the budget check can pass.
-        transcript = Path(tmp) / "hooks-verify.jsonl"
+        transcript = project / "hooks-verify.jsonl"
         transcript.write_text("{}\n", encoding="utf-8")
         cases = {
             "own:model-guard": ({"tool_name": "Agent", "session_id": "hooks-verify", "transcript_path": str(transcript),
-                                 "tool_input": {"subagent_type": "researcher", "model": "haiku"}},
+                                 "tool_input": {"subagent_type": "researcher"}},
                                 {"tool_name": "Agent", "tool_input": {"subagent_type": "scout", "model": "opus"}}),
             "own:command-guard": ({"tool_name": "Bash", "tool_input": {"command": "echo hello"}},
                                   {"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}}),
-            "own:file-guard": ({"tool_name": "Write", "tool_input": {"file_path": str(target / "notes.txt"), "content": "hello"}},
-                               {"tool_name": "Write", "tool_input": {"file_path": str(target / ".claude/hooks/model_guard.py"),
+            "own:file-guard": ({"tool_name": "Write", "tool_input": {"file_path": str(project / "notes.txt"), "content": "hello"}},
+                               {"tool_name": "Write", "tool_input": {"file_path": str(project / ".claude/hooks/model_guard.py"),
                                                                      "content": "x = 1\n"}}),
-            "own:usage-tracker": ({"hook_event_name": "Stop", "transcript_path": str(Path(tmp) / "missing.jsonl")}, None),
-            "pre:config-protection": ({"tool_name": "Edit", "tool_input": {"file_path": str(Path(tmp) / "main.py"),
+            "own:usage-tracker": ({"hook_event_name": "Stop", "transcript_path": str(project / "missing.jsonl")}, None),
+            "pre:config-protection": ({"tool_name": "Edit", "tool_input": {"file_path": str(project / "main.py"),
                                                                            "old_string": "a", "new_string": "b"}},
                                       {"tool_name": "Edit", "tool_input": {"file_path": str(eslint),
                                                                            "old_string": "{}", "new_string": "{\"rules\":{}}"}}),
         }
         for h in registry["hooks"]:
-            if h["status"] != "approved" or h["command"] not in cmds or h["id"] in disabled:
+            if h["status"] != "approved" or (
+                not h["mandatory"] and (h["command"] not in cmds or h["id"] in disabled)
+            ):
+                continue
+            if any((ev["event"], ev.get("matcher", ""), h["command"]) not in registrations
+                   for ev in h["events"]):
+                results[h["id"]] = {"status": "fail", "detail": "hook registration missing or incorrect in target"}
+                continue
+            files = {}
+            for rel, entry in zip(h["install_paths"], h["files"]):
+                try:
+                    data = (target / rel).read_bytes()
+                except OSError:
+                    results[h["id"]] = {"status": "fail", "detail": f"cannot read installed file {rel}"}
+                    break
+                if _sha(data) != entry["sha256"]:
+                    results[h["id"]] = {"status": "fail", "detail": f"sha256 mismatch for {rel}"}
+                    break
+                files[rel] = data
+            if h["id"] in results:
                 continue
             if h["runtime"] == "node" and which("node") is None:
                 results[h["id"]] = {"status": "skipped: node not found"}
@@ -574,21 +615,21 @@ def verify(hub_root, target, which=shutil.which):
             if h["id"] not in cases:
                 results[h["id"]] = {"status": "skipped: no synthetic payload defined"}
                 continue
-            script = target / h["install_paths"][0]
-            if not script.is_file():
-                results[h["id"]] = {"status": "fail", "detail": "script missing in target"}
-                continue
             benign, deny = cases[h["id"]]
             try:
-                ok_code = _run_hook(h, target, benign, tproj)
-                deny_code = _run_hook(h, target, deny, tproj) if deny else None
-            except (OSError, subprocess.SubprocessError) as exc:
+                for rel, data in files.items():
+                    path = project / rel
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(data)
+                if h["id"] == MODEL_GUARD:
+                    _copy_model_inputs(target, project)
+                ok_code = _run_hook(h, project, benign)
+                deny_code = _run_hook(h, project, deny) if deny else None
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
                 results[h["id"]] = {"status": "fail", "detail": str(exc)}
                 continue
             passed = ok_code == 0 and (deny is None or deny_code == 2)
             results[h["id"]] = {"status": "pass" if passed else "fail", "benign_exit": ok_code, "deny_exit": deny_code}
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     return {"ok": all(r["status"] == "pass" or r["status"].startswith("skipped") for r in results.values()),
             "results": results}
 

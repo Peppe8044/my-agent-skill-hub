@@ -1,5 +1,9 @@
 # Changelog del hub
 
+## Fase 12.2 — Aislamiento de verify
+
+- `hooks verify` comprueba los registros y hashes instalados y ejecuta sus casos sintéticos en un proyecto temporal. Las reservas y el consumo del proyecto objetivo se conservan en verificaciones consecutivas.
+
 ## Phase 10.6 - Permanent inheritance verification
 
 - Verified install, new, bootstrap and update in synthetic projects.
