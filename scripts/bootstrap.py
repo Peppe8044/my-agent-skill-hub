@@ -9,19 +9,23 @@ from pathlib import Path
 
 try:
     from .mcp_profiles import DEFAULT, codex_flags, launch_claude, selected_servers
-    from .project_install import install, digest, lp
+    from .project_install import (install, digest, checked_path, hub_revision, read_managed_manifest,
+                                  require_consistent, MANIFEST)
     from .integrations import status
     from . import model_policy as mp
+    from . import hooks_manager as hm
 except ImportError:
     from mcp_profiles import DEFAULT, codex_flags, launch_claude, selected_servers
-    from project_install import install, digest, lp
+    from project_install import (install, digest, checked_path, hub_revision, read_managed_manifest,
+                                  require_consistent, MANIFEST)
     from integrations import status
     import model_policy as mp
+    import hooks_manager as hm
 
 INCOMING = ".agent-hub/incoming"
 
 def check_target_settings(target):
-    path=Path(target)/".claude/settings.json"
+    path=checked_path(Path(target), ".claude/settings.json")
     if not path.is_file():
         return ["Missing .claude/settings.json"]
     try:
@@ -31,23 +35,24 @@ def check_target_settings(target):
     return mp.validate_settings(settings,target)
 
 def pending_reconciliation(target):
-    base=Path(target)/INCOMING
+    base=checked_path(Path(target), INCOMING, directory=True)
     if not base.is_dir():
         return []
     return sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
 
 def verify_project(target):
     target=Path(target).resolve()
-    manifest=json.loads((target/".agent-hub/manifest.json").read_text(encoding="utf-8"))
+    require_consistent(target)
+    manifest=read_managed_manifest(target)
     errors=[]
-    merged=set(manifest.get("merged",[]))
+    merged={".mcp.json", ".claude/settings.json", "MODEL_POLICY.json"}
     for rel, expected in manifest["files"].items():
         if rel in merged:
             continue
-        p=target/rel
-        if not p.resolve().is_relative_to(target) or not lp(p).is_file() or digest(lp(p).read_bytes())!=expected:
+        p=checked_path(target, rel)
+        if not p.is_file() or digest(p.read_bytes())!=expected:
             errors.append("Missing or changed managed file: "+rel)
-    policy=target/"MODEL_POLICY.json"
+    policy=checked_path(target, "MODEL_POLICY.json")
     if policy.is_file():
         try:
             errors+=mp.validate_policy(json.loads(policy.read_text(encoding="utf-8")))
@@ -94,7 +99,7 @@ def bootstrap(root,target,fetch_external=False,*,profile=None,probe_agent_memory
 def update(root,target,fetch_external=False,*,runtime_scan=False,home=None,runner=None,which=None,mcp_profile=None):
     """Safe update of an installed project: same profile, project values for tunable keys kept."""
     root,target=Path(root).resolve(),Path(target).resolve()
-    manifest=target/".agent-hub/manifest.json"
+    manifest=checked_path(target, MANIFEST)
     if not manifest.is_file():
         raise ValueError("Not an Agent Hub project (no .agent-hub/manifest.json); use install")
     result=install(root,target,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
@@ -113,22 +118,34 @@ def launch(target,environ=None,phase=None,root=None,*,client="claude",mcp_profil
     problems=mp.check_runtime_env(environ)
     target=Path(target).resolve()
     root=Path(__file__).resolve().parents[1] if root is None else Path(root).resolve()
-    if target!=root and (target/".agent-hub/manifest.json").is_file() and not problems:
-        # Every launch applies the current central rules (policy, hooks, agents, skills, budget).
-        report=update(root,target)
-        if report["installation"]["conflicts"]:
-            problems.append("update left changed managed files in .agent-hub/incoming: "
-                            +", ".join(report["installation"]["conflicts"]))
     problems+=check_target_settings(target)
     if problems:
         for problem in problems:
             print("PROBLEM:",problem)
         return 3
-    errors=verify_hub(target) if target==root else verify_project(target)
+    revision = hub_revision(root)
+    if revision["state"] != "clean":
+        raise ValueError("Launch requires a clean, verified central Hub checkout")
+    installed = {}
+    if target != root:
+        require_consistent(target)
+        installed = read_managed_manifest(target)
+        if installed.get("profile") not in ("core", "full"):
+            raise ValueError("Missing or unknown installation profile in manifest")
+        if installed.get("hub_revision") != revision:
+            raise ValueError("Missing or different installed Hub revision; run an explicit update")
+        if pending_reconciliation(target):
+            raise ValueError("Review managed file conflicts in .agent-hub/incoming before launch")
+        if installed["files"].get(mp.HOOK_REL) != digest((root / mp.HOOK_REL).read_bytes()):
+            raise ValueError("Installed model_guard differs from the central Hub")
+    settings = mp.load_json(checked_path(target, ".claude/settings.json"))
+    if hm.usage_tracker_events(settings) != set(hm.USAGE_EVENTS):
+        raise ValueError("Missing required usage_tracker registration on Stop or SubagentStop")
+    if target != root and installed["files"].get(hm.USAGE_PATH) != digest((root / hm.USAGE_PATH).read_bytes()):
+        raise ValueError("Installed usage_tracker differs from the central Hub")
+    errors = verify_hub(target) if target == root else verify_project(target)
     if errors:
         raise ValueError("; ".join(errors))
-    manifest = target / ".agent-hub/manifest.json"
-    installed = json.loads(manifest.read_text(encoding="utf-8")) if target != root else {}
     desired = selected_servers(root, mcp_profile or installed.get("mcp_profile", DEFAULT))
     executable = shutil.which(client)
     if client == "codex" and os.name == "nt":

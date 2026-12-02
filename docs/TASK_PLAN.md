@@ -68,3 +68,11 @@ de Codex y la verificacion local de Pillow 13.0.0 en un entorno autorizado.
 ## Fase 12.4
 
 Verificar defaults y manifiestos. Cambiar los puntos de entrada existentes sin cambiar el stack. Probar altas, perfiles, actualizacion y lanzamiento simulado. Ejecutar suite y generar informe determinista.
+
+## Fase 12.5.1
+
+1. Registrar la revisión independiente parcial de 12.5.
+2. Validar el hook obligatorio, separar launch de update y registrar procedencia Git.
+3. Revalidar el inventario MCP efectivo y probar restauración, rutas y bloqueo residual.
+4. Ejecutar pruebas focalizadas, suite completa y verificaciones de documentación.
+5. Entregar evidencia local y límites de aprobación al mantenedor.

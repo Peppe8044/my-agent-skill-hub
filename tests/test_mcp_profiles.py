@@ -10,7 +10,7 @@ from scripts import hub
 from scripts.bootstrap import bootstrap, launch, update
 from scripts.delegation import REAL_LAUNCH_APPROVED
 from scripts.mcp_profiles import codex_flags, launch_claude, selected_servers
-from tests.support import Isolated
+from tests.support import Isolated, clean_hub
 
 
 class McpProfilesTests(Isolated, unittest.TestCase):
@@ -49,6 +49,7 @@ class McpProfilesTests(Isolated, unittest.TestCase):
 
     @patch("scripts.bootstrap.probe_memory")
     @patch("scripts.project_install.subprocess.run")
+    @clean_hub
     def test_cli_defaults_and_explicit_profiles(self, git, probe):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
@@ -81,6 +82,7 @@ class McpProfilesTests(Isolated, unittest.TestCase):
     @patch("scripts.bootstrap.codex_flags", return_value=[])
     @patch("scripts.bootstrap.shutil.which", return_value="codex")
     @patch("scripts.bootstrap.subprocess.call", return_value=0)
+    @clean_hub
     def test_launch_overrides_and_legacy_manifests(self, client, which, flags):
         with tempfile.TemporaryDirectory() as folder:
             target = hub.new_project("legacy", "godot", Path(folder), mcp_profile="management")
@@ -94,8 +96,14 @@ class McpProfilesTests(Isolated, unittest.TestCase):
             self.assertEqual("management", self.manifest(target)["mcp_profile"])
             manifest_path = target / ".agent-hub/manifest.json"
             legacy = self.manifest(target)
+            del legacy["hub_revision"]
             del legacy["mcp_profile"]
             manifest_path.write_text(json.dumps(legacy), encoding="utf-8")
+            before_update = manifest_path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "explicit update"):
+                launch(target, {}, client="codex")
+            self.assertEqual(before_update, manifest_path.read_bytes())
+            update(hub.ROOT, target)
             self.assertEqual(0, launch(target, {}, client="codex"))
             self.assertEqual({}, flags.call_args.args[-1])
             self.assertEqual("core", self.manifest(target)["profile"])
@@ -125,9 +133,11 @@ class McpProfilesTests(Isolated, unittest.TestCase):
 
     @patch("scripts.mcp_profiles.codex_query", return_value=b"apps stable false\nplugins stable false")
     def test_codex_verifies_effective_server_selection(self, query):
+        server = selected_servers(hub.ROOT, "github")["technical_docs"]
+        transport = {"type": "streamable_http", "url": server["url"]}
         fixture = {"fixture": {"enabled": True}, "github": {"enabled": False}}
         with patch("scripts.mcp_profiles.codex_inventory", side_effect=[
-            fixture, {**fixture, "fixture": {"enabled": False}, "technical_docs": {"enabled": True}}
+            fixture, {**fixture, "fixture": {"enabled": False}, "technical_docs": {"enabled": True, "transport": transport}}
         ]):
             flags = codex_flags("codex", ".", {}, selected_servers(hub.ROOT, "github"))
         self.assertIn("mcp_servers.fixture.enabled=false", flags)
@@ -140,6 +150,13 @@ class McpProfilesTests(Isolated, unittest.TestCase):
                    return_value={"github": {"enabled": True, "transport": {"command": "fixture"}}}):
             with self.assertRaisesRegex(ValueError, "registered endpoint"):
                 codex_flags("codex", ".", {}, selected_servers(hub.ROOT, "github"))
+        for changed in ({**transport, "url": "https://fixture.invalid/mcp"},
+                        {**transport, "type": "stdio"}):
+            with patch("scripts.mcp_profiles.codex_inventory", side_effect=[
+                fixture, {"technical_docs": {"enabled": True, "transport": changed}}
+            ]):
+                with self.assertRaisesRegex(ValueError, "transport or endpoint"):
+                    codex_flags("codex", ".", {}, selected_servers(hub.ROOT, "github"))
         query.return_value = b"apps stable true\nplugins stable false"
         with self.assertRaisesRegex(ValueError, "Apps and plugins"):
             codex_flags("codex", ".", {}, {})

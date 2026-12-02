@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import time
 from pathlib import Path
@@ -44,6 +45,186 @@ def lp(path):
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+MANIFEST = ".agent-hub/manifest.json"
+PENDING = ".agent-hub/installation-pending"
+SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def hub_revision(root):
+    """Describe the source checkout. A commit alone does not identify local edits."""
+    root = Path(root).resolve()
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    # Preserve an explicit sandbox allowlist for this exact checkout only.
+    config = ["-c", "core.fsmonitor=false"]
+    count = os.environ.get("GIT_CONFIG_COUNT", "")
+    for index in range(int(count)) if count.isascii() and count.isdecimal() and len(count) < 4 else ():
+        key = os.environ.get(f"GIT_CONFIG_KEY_{index}", "")
+        value = os.environ.get(f"GIT_CONFIG_VALUE_{index}")
+        if (key.lower() == "safe.directory" and value
+                and Path(value).is_absolute() and Path(value) == root):
+            config += ["-c", f"safe.directory={root.as_posix()}"]
+            break
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *config, "-C", str(root), *args],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
+        ).stdout
+
+    try:
+        top = Path(os.fsdecode(git("rev-parse", "--show-toplevel").rstrip(b"\r\n")))
+        if top.resolve() != root:
+            return {"commit": None, "state": "unverified"}
+        commit = git("rev-parse", "--verify", "HEAD^{commit}").strip().decode("ascii")
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+            return {"commit": None, "state": "unverified"}
+        status = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none")
+        ignored = git("ls-files", "--others", "--ignored", "--exclude-standard", "--",
+                      "AGENTS.md", "CLAUDE.md", "MODEL_POLICY.json", "registry",
+                      ":(glob).claude/**/*.py", ":(glob).claude/**/*.md", ".claude/settings.json",
+                      ":(glob)skills/*/SKILL.md", ":(glob)scripts/*.py",
+                      "templates/PHASE_REPORT.md", "templates/codex/config.toml",
+                      CATALOG_TEMPLATE, "tools/pixel-art",
+                      ":(exclude,glob)tools/pixel-art/**/__pycache__/**")
+        index = git("ls-files", "-v", "-z").split(b"\0")
+        hidden = any(row[:1].islower() or row.startswith(b"S ") for row in index)
+        return {"commit": commit, "state": "modified" if status or ignored or hidden else "clean"}
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return {"commit": None, "state": "unverified"}
+
+
+def checked_path(target, rel, *, directory=False):
+    """Resolve a portable project-relative path without traversing reparse points."""
+    if (not isinstance(rel, str) or not rel or re.search(r'[\\:<>"|?*\x00-\x1f]', rel)
+            or any(not part or part.casefold() in (".", "..", ".git") or part.endswith((" ", "."))
+                   or re.fullmatch(r"(?i)(CON|PRN|AUX|NUL|COM[1-9???]|LPT[1-9???])(?:\..*)?", part)
+                   for part in rel.split("/"))):
+        raise ValueError(f"Unsafe path: {rel!r}")
+    path = lp(target)
+    parts = rel.split("/")
+    for index, part in enumerate(parts):
+        path /= part
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        is_directory = directory or index < len(parts) - 1
+        expected = stat.S_ISDIR if is_directory else stat.S_ISREG
+        if (info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                if os.name == "nt" else stat.S_ISLNK(info.st_mode)) or not expected(info.st_mode) or (not is_directory and info.st_nlink != 1):
+            raise ValueError(f"Unsafe path: {rel!r}")
+    return path
+
+
+def managed_path(rel):
+    if not isinstance(rel, str) or not (
+        rel in {"AGENTS.md", "CLAUDE.md", POLICY_REL, ".codex/config.toml",
+                ".agent-hub/README.md", ".agent-hub/external-catalog.json",
+                "docs/reports/PHASE_REPORT_TEMPLATE.md"}
+        or rel.startswith((".claude/hooks/", ".claude/agents/", ".claude/skills/",
+                           ".agents/skills/", ".agent-hub/catalog/", ".agent-hub/bin/",
+                           "tools/pixel-art/"))
+    ):
+        raise ValueError(f"Invalid managed path: {rel!r}")
+    return rel
+
+
+def read_managed_manifest(target):
+    path = checked_path(target, MANIFEST)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    validate_manifest_files(target, manifest)
+    return manifest
+
+
+def validate_manifest_files(target, manifest):
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
+        raise ValueError("Invalid Agent Hub manifest")
+    names = set()
+    for rel, checksum in manifest["files"].items():
+        checked_path(target, managed_path(rel) if rel not in MERGED else rel)
+        if rel.casefold() in names or not isinstance(checksum, str) or not SHA256.fullmatch(checksum):
+            raise ValueError("Invalid Agent Hub manifest file entry")
+        names.add(rel.casefold())
+
+
+def require_consistent(target):
+    if checked_path(target, PENDING).exists():
+        raise ValueError("Incomplete Agent Hub file operation; operator recovery required")
+
+
+def file_bytes(path):
+    return path.read_bytes() if path.is_file() else None
+
+
+def write_value(path, value):
+    if value is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(value)
+
+
+def apply_file_changes(target, changes, *, backup=False):
+    """Preflight all paths and restore original bytes if an in-process write fails."""
+    require_consistent(target)
+    paths = {rel: checked_path(target, rel) for rel in changes}
+    originals = {rel: file_bytes(path) for rel, path in paths.items()}
+    changes = {rel: value for rel, value in changes.items() if value != originals[rel]}
+    if not changes:
+        return None
+    backup_id = None
+    backup_files = {}
+    if backup:
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        backup_id, n = stamp, 1
+        while checked_path(target, f"{BACKUPS}/{backup_id}", directory=True).exists():
+            backup_id, n = f"{stamp}-{n}", n + 1
+        folder = f"{BACKUPS}/{backup_id}"
+        entries = {}
+        for rel, value in changes.items():
+            old = originals[rel]
+            entries[rel] = {"before": digest(old) if old is not None else None,
+                            "after": digest(value) if value is not None else None}
+            if old is not None:
+                backup_files[checked_path(target, f"{folder}/files/{rel}")] = old
+        manifest = file_bytes(checked_path(target, MANIFEST))
+        manifest_after = changes.get(MANIFEST, manifest)
+        metadata = {"schema": 2, "files": entries,
+                    "manifest_after": digest(manifest_after) if manifest_after is not None else None}
+        backup_files[checked_path(target, f"{folder}/meta.json")] = (
+            json.dumps(metadata, indent=2) + "\n").encode()
+    marker = checked_path(target, PENDING)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    with marker.open("xb") as stream:
+        stream.write((backup_id or "no backup").encode("ascii"))
+    try:
+        if any(file_bytes(checked_path(target, rel)) != old for rel, old in originals.items()):
+            raise ValueError("Project files changed during file operation; retry")
+        for path, value in backup_files.items():
+            write_value(path, value)
+    except (OSError, ValueError):
+        marker.unlink()
+        raise
+    attempted = []
+    try:
+        for rel, value in changes.items():
+            attempted.append(rel)
+            write_value(checked_path(target, rel), value)
+    except (OSError, ValueError):
+        try:
+            for rel in reversed(attempted):
+                write_value(checked_path(target, rel), originals[rel])
+        except (OSError, ValueError) as recovery_error:
+            raise ValueError("Recovery failed; launch blocked by installation-pending") from recovery_error
+        marker.unlink()
+        raise
+    marker.unlink()
+    if backup_id:
+        _prune_backups(checked_path(target, BACKUPS, directory=True))
+    return backup_id
 
 
 def default_home():
@@ -208,7 +389,10 @@ def merge_settings(existing_bytes, hub_bytes, previous_digest):
             env[mp.SUBAGENT_ENV] = "sonnet"
         elif env[mp.SUBAGENT_ENV] not in mp.EXECUTORS:
             problems.append(f"Policy conflict: project settings env.{mp.SUBAGENT_ENV} is {env[mp.SUBAGENT_ENV]!r}, policy allows only sonnet or haiku")
-    if not mp.has_model_guard(settings):
+    covered, incompatible = mp.guard_configuration(settings)
+    if incompatible:
+        problems.append("Policy conflict: incompatible model_guard registration")
+    elif not covered:
         hooks = settings.setdefault("hooks", {})
         if not isinstance(hooks, dict) or not isinstance(hooks.setdefault("PreToolUse", []), list):
             problems.append("Policy conflict: settings hooks.PreToolUse is not a list")
@@ -267,9 +451,19 @@ def _read_enabled(target):
 
 
 def _prune_backups(base, keep=5):
-    if not base.is_dir():
-        return
-    for old in sorted((p for p in base.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True)[keep:]:
+    backups = []
+    for candidate in base.iterdir():
+        if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z(?:-[0-9]+)?", candidate.name):
+            continue
+        try:
+            info = candidate.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISDIR(info.st_mode) and not (
+            os.name == "nt" and info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            backups.append(candidate)
+    for old in sorted(backups, reverse=True)[keep:]:
         shutil.rmtree(old, ignore_errors=True)
 
 
@@ -283,14 +477,12 @@ def install(root, target, profile=None, fetch_external=False, *, home=None,
     ltarget = lp(target)
     manifest_path = ltarget / ".agent-hub/manifest.json"
     def safe_path(rel):
-        p = target / rel
-        if not p.resolve().is_relative_to(target) or any(q.is_symlink() for q in [p, *p.parents] if q != target and target in q.parents):
-            raise ValueError(f"Unsafe path: {rel}")
-        return lp(p)
-    safe_path(".agent-hub/manifest.json")
-    previous = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"files": {}}
-    if not isinstance(previous, dict) or not isinstance(previous.get("files"), dict):
-        raise ValueError("Invalid Agent Hub manifest")
+        return checked_path(target, rel)
+
+    require_consistent(target)
+    previous = read_managed_manifest(target) if safe_path(MANIFEST).exists() else {"files": {}}
+    for rel in (".claude/settings.json", hm.STATE_REL, ENABLED_REL, ".agent-hub/bin/catalog.py"):
+        safe_path(rel)
     if profile is None:
         profile = previous.get("profile") if manifest_path.exists() else "core"
         if profile not in ("full", "core"):
@@ -308,6 +500,7 @@ def install(root, target, profile=None, fetch_external=False, *, home=None,
             subprocess.run(["git", "-C", str(root), "submodule", "update", "--init"], check=True)
         except (subprocess.CalledProcessError, OSError):
             pass  # reported below as external: unavailable (submodules not initialized)
+    revision = hub_revision(root)
     files = {}
     def add(rel, data):
         files[str(rel).replace("\\", "/")] = data
@@ -470,68 +663,32 @@ def install(root, target, profile=None, fetch_external=False, *, home=None,
     for rel in conflicts:
         safe_path(f"{INCOMING}/{rel}")
 
-    # --- classify changes (for backup and rollback)
-    overwritten = [r for r, d in files.items() if r not in conflicts and (ltarget / r).is_file()
-                   and (ltarget / r).read_bytes() != d]
-    created = [r for r in files if r not in conflicts and not (ltarget / r).exists()]
-    stale = [r for r, want in prev_files.items()
-             if r not in files and r not in carry and r not in MERGED and (ltarget / r).is_file()
-             and digest((ltarget / r).read_bytes()) == want]
-    for rel in stale:
-        safe_path(rel)
-    backup_id = None
-    settings_backup = new_settings is not None and existing_settings is not None
-    if overwritten or stale or settings_backup or (created and manifest_path.exists()):
-        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        backup_id, n = stamp, 1
-        while (ltarget / BACKUPS / backup_id).exists():
-            backup_id, n = f"{stamp}-{n}", n + 1
-        base = safe_path(f"{BACKUPS}/{backup_id}")
-        base.mkdir(parents=True, exist_ok=True)
-        for rel in sorted(set(overwritten) | set(stale)):
-            dest = base / "files" / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes((ltarget / rel).read_bytes())
-        if manifest_path.exists():
-            (base / "manifest.json").write_bytes(manifest_path.read_bytes())
-        meta = {"restored": sorted(set(overwritten) | set(stale)), "created": sorted(created)}
-        if settings_backup:
-            (base / "settings.json").write_bytes(existing_settings)
-            meta["settings_after"] = digest(new_settings)
-        (base / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
-
-    # --- write
+    changes = {}
     for rel, data in files.items():
-        if rel in conflicts:
-            inc = safe_path(f"{INCOMING}/{rel}")
-            inc.parent.mkdir(parents=True, exist_ok=True)
-            inc.write_bytes(data)
-            continue
-        p = safe_path(rel)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        if not p.exists() or p.read_bytes() != data:
-            p.write_bytes(data)
-    for rel in stale:
-        p = ltarget / rel
-        p.unlink()
-        for parent in p.parents:
-            if parent == ltarget or any(parent.iterdir()):
-                break
-            parent.rmdir()
+        managed_path(rel)
+        dest = f"{INCOMING}/{rel}" if rel in conflicts else rel
+        changes[dest] = data
+    for rel, want in prev_files.items():
+        if rel not in files and rel not in carry and rel not in MERGED:
+            current = file_bytes(safe_path(rel))
+            if current is not None and digest(current) == want:
+                changes[rel] = None
     if new_settings is not None:
-        settings_path.parent.mkdir(parents=True, exist_ok=True)
-        settings_path.write_bytes(new_settings)
+        changes[".claude/settings.json"] = new_settings
     if new_mcp is not None:
-        mcp_path.write_text(json.dumps(new_mcp, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    incoming_root = ltarget / INCOMING
+        changes[".mcp.json"] = (json.dumps(new_mcp, indent=2, ensure_ascii=False) + "\n").encode()
+    incoming_root = checked_path(target, INCOMING, directory=True)
     if incoming_root.is_dir():
-        for stale_file in sorted(incoming_root.rglob("*"), reverse=True):
-            rel = stale_file.relative_to(incoming_root).as_posix()
-            if stale_file.is_file() and not stale_file.is_symlink() and rel not in conflicts:
-                stale_file.unlink()
-            elif stale_file.is_dir() and not any(stale_file.iterdir()):
-                stale_file.rmdir()
-    merged = [rel for rel in MERGED if (ltarget / rel).is_file()]
+        for folder, dirs, names in os.walk(incoming_root):
+            for name in dirs:
+                rel = (Path(folder) / name).relative_to(ltarget).as_posix()
+                checked_path(target, rel, directory=True)
+            for name in names:
+                rel = (Path(folder) / name).relative_to(ltarget).as_posix()
+                safe_path(rel)
+                if rel.removeprefix(INCOMING + "/") not in conflicts:
+                    changes[rel] = None
+    merged = [rel for rel in MERGED if safe_path(rel).is_file() or changes.get(rel) is not None]
     manifest_files = {k: digest(v) for k, v in files.items() if k not in conflicts}
     manifest_ext = {k: v for k, v in ext_meta.items() if k not in conflicts}
     for rel in carry:
@@ -547,13 +704,21 @@ def install(root, target, profile=None, fetch_external=False, *, home=None,
                 record["files"] = {r: digest(d) for r, d in targets.items()
                                    if r not in conflicts} | {r: h for r, h in record.get("files", {}).items()
                                                             if r in conflicts}
-        (ltarget / ENABLED_REL).write_text(json.dumps(enabled, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(json.dumps({"profile": profile, "mcp_profile": mcp_profile, "files": manifest_files, "merged": merged,
-                                         "external": manifest_ext, "policy_overrides": policy_overrides},
-                                        indent=2)+"\n", encoding="utf-8")
-    if backup_id:
-        _prune_backups(ltarget / BACKUPS)
+        changes[ENABLED_REL] = (json.dumps(enabled, indent=2, sort_keys=True) + "\n").encode()
+    final_settings = new_settings if new_settings is not None else existing_settings
+    settings_errors = mp.validate_settings(json.loads(final_settings))
+    if settings_errors:
+        raise PolicyConflictError("; ".join(settings_errors))
+    if revision != hub_revision(root):
+        raise ValueError("Hub revision changed during installation")
+    changes[MANIFEST] = (json.dumps({
+        "profile": profile, "mcp_profile": mcp_profile, "hub_revision": revision,
+        "files": manifest_files, "merged": merged, "external": manifest_ext,
+        "policy_overrides": policy_overrides,
+    }, indent=2) + "\n").encode()
+    backup_id = apply_file_changes(
+        target, changes, backup=manifest_path.exists() or any(
+            safe_path(rel).is_file() for rel in (".claude/settings.json", ".mcp.json", POLICY_REL)))
     return {"installed_files": len(manifest_files), "external_candidates": len(catalog),
             "external_activation": "review-required", "target": str(target),
             "conflicts": sorted(conflicts), "settings": settings_status, "policy": policy_report,
@@ -562,75 +727,61 @@ def install(root, target, profile=None, fetch_external=False, *, home=None,
 
 
 def rollback(target, backup_id=None):
-    """Restore a backup made by install; user-modified files are reported and left alone."""
+    """Restore verified backup entries while preserving local edits."""
     target = Path(target).resolve()
-    ltarget = lp(target)
-    base = ltarget / BACKUPS
-    available = sorted((p.name for p in base.iterdir() if p.is_dir()), reverse=True) if base.is_dir() else []
+    require_consistent(target)
+    base = checked_path(target, BACKUPS, directory=True)
+    available = sorted((p.name for p in base.iterdir()
+                        if re.fullmatch(r"[0-9]{8}T[0-9]{6}Z(?:-[0-9]+)?", p.name)
+                        and checked_path(target, f"{BACKUPS}/{p.name}/meta.json").is_file()),
+                       reverse=True) if base.is_dir() else []
     if not available:
-        raise ValueError("No backups found in " + str(base))
-    if backup_id is None:
-        backup_id = available[0]
-    elif backup_id not in available:
-        raise ValueError(f"Unknown backup {backup_id}; available: {available}")
-    folder = base / backup_id
-    manifest_path = ltarget / ".agent-hub/manifest.json"
-    current = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"files": {}}
-    cur_files = current.get("files", {})
-    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-    restored, removed, conflicts = [], [], []
-
-    def unmodified(rel):
-        p = ltarget / rel
-        return not p.exists() or (p.is_file() and digest(p.read_bytes()) == cur_files.get(rel))
-
-    for rel in meta.get("restored", []):
-        if not (target / rel).resolve().is_relative_to(target):
-            raise ValueError("Unsafe path in backup: " + rel)
-        if unmodified(rel):
-            p = ltarget / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes((folder / "files" / rel).read_bytes())
-            restored.append(rel)
-        else:
+        raise ValueError("No backups found")
+    backup_id = available[0] if backup_id is None else backup_id
+    if backup_id not in available:
+        raise ValueError(f"Unknown backup {backup_id}")
+    folder = f"{BACKUPS}/{backup_id}"
+    meta = json.loads(checked_path(target, f"{folder}/meta.json").read_text(encoding="utf-8"))
+    if not isinstance(meta, dict) or meta.get("schema") != 2 or not isinstance(meta.get("files"), dict):
+        raise ValueError("Unsupported backup metadata; review legacy backups manually")
+    current_manifest = file_bytes(checked_path(target, MANIFEST))
+    if "manifest_after" not in meta or meta["manifest_after"] != (
+        digest(current_manifest) if current_manifest is not None else None
+    ):
+        raise ValueError("Manifest changed since backup; review before restoring")
+    if current_manifest is not None:
+        validate_manifest_files(target, json.loads(current_manifest))
+    changes, conflicts = {}, []
+    special = {*MERGED, MANIFEST, hm.STATE_REL, ENABLED_REL}
+    names = set()
+    for rel, entry in meta["files"].items():
+        if rel not in special:
+            managed_path(rel.removeprefix(INCOMING + "/"))
+        if (rel.casefold() in names or not isinstance(entry, dict) or set(entry) != {"before", "after"}
+                or any(value is not None and (not isinstance(value, str) or not SHA256.fullmatch(value))
+                       for value in entry.values())):
+            raise ValueError("Invalid backup file metadata")
+        names.add(rel.casefold())
+        current = file_bytes(checked_path(target, rel))
+        saved = file_bytes(checked_path(target, f"{folder}/files/{rel}"))
+        if (digest(saved) if saved is not None else None) != entry["before"]:
+            raise ValueError(f"Missing or changed backup source: {rel}")
+        if rel == MANIFEST and saved is not None:
+            validate_manifest_files(target, json.loads(saved))
+        if (digest(current) if current is not None else None) != entry["after"]:
+            if rel == MANIFEST:
+                raise ValueError("Manifest changed since backup; review before restoring")
             conflicts.append(rel)
-    for rel in meta.get("created", []):
-        p = ltarget / rel
-        if not (target / rel).resolve().is_relative_to(target):
-            raise ValueError("Unsafe path in backup: " + rel)
-        if not p.exists():
-            continue
-        if p.is_file() and digest(p.read_bytes()) == cur_files.get(rel):
-            p.unlink()
-            removed.append(rel)
         else:
-            conflicts.append(rel)
-    if meta.get("settings_after") and (folder / "settings.json").is_file():
-        sp = ltarget / ".claude/settings.json"
-        if sp.is_file() and digest(sp.read_bytes()) == meta["settings_after"]:
-            sp.write_bytes((folder / "settings.json").read_bytes())
-            restored.append(".claude/settings.json")
-            state_backup, state = folder / "hooks_state.json", ltarget / ".agent-hub/hooks.json"
-            if state_backup.is_file():
-                state.write_bytes(state_backup.read_bytes())
-            elif meta.get("reason") == "hooks toggle" and state.is_file():
-                state.unlink()
-            restored.append(".agent-hub/hooks.json") if state_backup.is_file() else None
-        else:
-            conflicts.append(".claude/settings.json")
-    prev_manifest_file = folder / "manifest.json"
-    if prev_manifest_file.is_file():
-        restored_manifest = json.loads(prev_manifest_file.read_text(encoding="utf-8"))
-        files = dict(restored_manifest.get("files", {}))
-        ext = dict(restored_manifest.get("external", {}))
-        for rel in conflicts:
-            if rel in cur_files:
-                files[rel] = cur_files[rel]
-            else:
-                files.pop(rel, None)
-            if rel in current.get("external", {}):
-                ext[rel] = current["external"][rel]
-        restored_manifest["files"], restored_manifest["external"] = files, ext
-        manifest_path.write_text(json.dumps(restored_manifest, indent=2) + "\n", encoding="utf-8")
-    return {"backup": backup_id, "restored": sorted(restored), "removed": sorted(removed),
+            changes[rel] = saved
+    # A hook registration and its enable/disable state describe one local setting.
+    if {".claude/settings.json", hm.STATE_REL}.intersection(conflicts):
+        for rel in (".claude/settings.json", hm.STATE_REL):
+            if rel in changes:
+                del changes[rel]
+                conflicts.append(rel)
+    apply_file_changes(target, changes)
+    return {"backup": backup_id,
+            "restored": sorted(rel for rel, data in changes.items() if data is not None),
+            "removed": sorted(rel for rel, data in changes.items() if data is None),
             "conflicts": sorted(conflicts)}

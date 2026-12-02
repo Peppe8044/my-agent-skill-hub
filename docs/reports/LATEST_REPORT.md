@@ -1,9 +1,7 @@
-# Fase 12.4 ? Configuración óptima por defecto
+# Fase 12.5.1 ? Hardening para versión estable restringida
 
-- Las altas con install, new y bootstrap usan core/minimal.
-- Full y los perfiles MCP explícitos siguen disponibles. La descarga requiere --fetch con full.
-- Update conserva el paquete instalado. Launch aplica el perfil de sesión guardado o explícito.
-- Se verificaron 30 agentes, 43 skills y las herramientas locales de Godot.
-- Pasaron 63 pruebas focalizadas y 192 en la suite completa.
+- Launch exige una revisión Git limpia y coincidente. Update explícito migra manifiestos sin sustituir personalizaciones válidas.
+- Se reforzaron los hooks obligatorios, el preflight MCP y la recuperación si fallan escrituras.
+- Core/minimal es candidato restringido. REAL_LAUNCH_APPROVED sigue False y los clientes independientes siguen sin verificar.
 
-[Reporte completo](PHASE_12_4_REPORT.md)
+[Reporte completo](PHASE_12_5_1_REPORT.md)

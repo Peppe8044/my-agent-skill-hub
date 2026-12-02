@@ -16,7 +16,7 @@ from unittest.mock import patch
 from scripts import hub, model_policy as mp
 from scripts.bootstrap import launch, update, verify_project
 from scripts.project_install import digest, install
-from tests.support import Isolated
+from tests.support import Isolated, clean_hub
 
 GUARD = ".claude/hooks/model_guard.py"
 
@@ -229,14 +229,21 @@ class InheritanceTests(Isolated, unittest.TestCase):
 
     @patch("scripts.bootstrap.subprocess.call", return_value=0)
     @patch("scripts.bootstrap.shutil.which", return_value="claude")
-    def test_launch_applies_central_rules_first(self, which, call):
+    @clean_hub
+    def test_launch_requires_explicit_update_to_restore_policy(self, which, call):
         project = self.tmp / "launch"
         project.mkdir()
         install(hub.ROOT, project, "core", fetch_external=False)
         policy = json.loads((project / "MODEL_POLICY.json").read_text(encoding="utf-8"))
         del policy["mandatory_agent_skills"]
         (project / "MODEL_POLICY.json").write_text(json.dumps(policy), encoding="utf-8")
-        self.assertEqual(0, launch(project, {"CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"}))
+        from scripts.bootstrap import update
+        with self.assertRaisesRegex(ValueError, "mandatory_agent_skills"):
+            launch(project, {})
+        self.assertEqual(policy, json.loads((project / "MODEL_POLICY.json").read_text(encoding="utf-8")))
+        call.assert_not_called()
+        update(hub.ROOT, project)
+        self.assertEqual(0, launch(project, {}))
         self.assertIn("mandatory_agent_skills", json.loads((project / "MODEL_POLICY.json").read_text(encoding="utf-8")))
         self.assertIn("--effort", call.call_args[0][0])
 

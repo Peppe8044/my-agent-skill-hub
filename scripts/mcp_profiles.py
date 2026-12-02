@@ -28,6 +28,13 @@ def matches_endpoint(expected, url):
     return isinstance(url, str) and url.rstrip("/") == expected["url"].rstrip("/")
 
 
+def matches_codex_transport(expected, row):
+    transport = row.get("transport")
+    return (isinstance(transport, dict) and transport.get("type") == "streamable_http"
+            and expected.get("type") == "http"
+            and matches_endpoint(expected, transport.get("url")))
+
+
 def launch_claude(cmd, target, environ, desired):
     servers = {}
     if desired:
@@ -73,7 +80,16 @@ def codex_inventory(query, flags):
     output = query(["mcp", "list", "--json", *flags])
     try:
         rows = json.loads(output)
-        return {row["name"]: row for row in rows}
+        inventory = {}
+        if not isinstance(rows, list):
+            raise ValueError
+        for row in rows:
+            name = row["name"]
+            if (not isinstance(name, str) or name in inventory
+                    or type(row["enabled"]) is not bool):
+                raise ValueError
+            inventory[name] = row
+        return inventory
     except (ValueError, KeyError, TypeError):
         raise ValueError("Unexpected Codex MCP inventory") from None
 
@@ -89,10 +105,10 @@ def codex_flags(executable, target, environ, desired, *, query=None):
     if feature_states != {b"apps": b"false", b"plugins": b"false"}:
         raise ValueError("Codex Apps and plugins could not be disabled")
     before = codex_inventory(query, flags)
-    keep = set()
+    keep = {}
     for name, expected in desired.items():
         candidates = [candidate for candidate, row in before.items()
-                      if matches_endpoint(expected, (row.get("transport") or {}).get("url"))]
+                      if matches_codex_transport(expected, row)]
         if name in before and name not in candidates:
             if before[name]["enabled"]:
                 raise ValueError(f"Codex MCP server {name} does not match the registered endpoint")
@@ -101,16 +117,18 @@ def codex_flags(executable, target, environ, desired, *, query=None):
             # A user-disabled integration stays disabled. Aliases share one provider slot.
             candidate = next((c for c in candidates if before[c]["enabled"]), None)
             if candidate:
-                keep.add(candidate)
+                keep[candidate] = expected
         else:
             flags += ["-c", f"mcp_servers.{name}.url={expected['url']}"]
-            keep.add(name)
+            keep[name] = expected
     for name, row in before.items():
         if row["enabled"] and name not in keep:
             if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
                 raise ValueError("Cannot safely override a Codex MCP server name")
             flags += ["-c", f"mcp_servers.{name}.enabled=false"]
     after = codex_inventory(query, flags)
-    if {name for name, row in after.items() if row["enabled"]} != keep:
+    if {name for name, row in after.items() if row["enabled"]} != set(keep):
         raise ValueError("Codex MCP profile could not be applied")
+    if any(not matches_codex_transport(expected, after[name]) for name, expected in keep.items()):
+        raise ValueError("Effective Codex MCP transport or endpoint differs from the registry")
     return flags

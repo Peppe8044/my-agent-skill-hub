@@ -99,3 +99,27 @@ cooperativa de PR 11. Los riesgos pendientes del ADR 0008 siguen abiertos.
 - Configuracion de confianza delimitada por el paquete instalado y el perfil MCP seleccionado. Un paquete ausente o desconocido detiene update y launch antes de escribir o iniciar el cliente. Un perfil MCP ausente usa minimal.
 - Las altas por defecto omiten la descarga y el sondeo de Agent Memory. Codex comprueba el endpoint del registro antes de reutilizar un servidor habilitado con el mismo nombre.
 - Riesgo residual. Los perfiles con acceso externo requieren endpoints y autenticacion revisados por el operador. El cliente directo y las politicas administradas conservan sus reglas. La revision independiente y las pruebas de clientes reales siguen pendientes.
+
+## Fases 12.5 y 12.5.1
+
+La [revisión independiente parcial](reports/PHASE_12_5_REPORT.md) condicionó
+core/minimal a SEC-03 y SEC-04. La [implementación local](reports/PHASE_12_5_1_REPORT.md)
+registró los siguientes controles y límites.
+
+| Hallazgo | Resultado y riesgo residual |
+| --- | --- |
+| SEC-01, medio | Pendiente. Aislamiento de credenciales sin demostrar. |
+| SEC-02, alto | Pendiente. El entorno y la configuración global o administrada de los clientes independientes requieren verificación. |
+| SEC-03, medio | Validación literal del comando y del tipo del guard en PreToolUse. Se exige cobertura de Agent y Task y se rechazan referencias incompatibles. Launch también verifica usage_tracker en Stop y SubagentStop. |
+| SEC-04, alto | Launch exige coincidencia con un checkout limpio comprobado por Git. La migración usa update explícito. El SHA y el manifiesto local son evidencia de procedencia, sin autenticación criptográfica del contenido ni protección frente al mismo usuario. |
+| SEC-05, medio | Presupuesto cooperativo. Los procesos fuera de la ruta gestionada y el mismo usuario quedan fuera de su alcance. |
+| SEC-06, bajo | Inventario efectivo de Codex verificado por nombres habilitados, tipo y endpoint. Las pruebas simulan inventarios. Queda pendiente verificar el runtime, los cambios posteriores al preflight y las políticas efectivas. |
+| SEC-07, medio | Recuperación de bytes ante fallos síncronos de escritura y marca persistente que bloquea launch cuando falla la recuperación. Una interrupción abrupta exige revisión operativa. |
+| SEC-08, bajo | Validación previa de rutas y hashes de fuentes y destinos. Se preservan ediciones posteriores. La ruta stale ya pasaba por safe_path antes del borrado. El reemplazo concurrente por otro proceso y los metadatos alterados por el mismo usuario quedan fuera de la garantía. |
+| SEC-09, bajo | Confirmado por diseño. Los hooks adicionales son opcionales. |
+| SEC-10, medio | Integraciones externas fuera del alcance, con verificación incompleta. |
+
+El candidato restringido se limita a core/minimal, capacidades propias, Godot
+y pixel art local con supervisión humana. `REAL_LAUNCH_APPROVED = False`.
+Los lanzamientos independientes y la instalación en indie-game-studio siguen
+sin verificar. La fase carece de aprobación para publicación o ejecución real.

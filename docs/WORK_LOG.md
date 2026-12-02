@@ -377,3 +377,25 @@ Piloto de eficiencia completado con cinco inferencias Codex y dos Claude Haiku. 
 Pasaron 63 pruebas focalizadas y 192 de la suite. Pasaron la validación del Hub, la sintaxis Python, la comprobación del informe, el control documental y el diff check. Los submódulos sin inicializar limitaron la validación externa. El mantenedor conserva la revisión independiente y la autorización de cualquier prueba real. Para revertir el código de la fase, aplicar el diff inverso de esta entrega local tras revisar solapamientos. Los proyectos sintéticos fueron temporales.
 
 [Informe de fase 12.4](reports/PHASE_12_4_REPORT.md)
+
+## Fase 12.5 — Revisión independiente parcial
+
+Se registró la evidencia suministrada. Un security-reviewer Sonnet reportó
+61983 tokens brutos, tres herramientas y 67.2 s. Claude mostró 5m 58s en
+total. Opus y el consumo ponderado quedaron sin medir. Los hallazgos, las
+omisiones y los veredictos constan en el [informe de revisión](reports/PHASE_12_5_REPORT.md)
+y [AGENT_RUNS](AGENT_RUNS.md).
+
+## Fase 12.5.1 — Hardening restringido
+
+2026-12-01 (America/Santiago). Se corrigieron SEC-03 y SEC-04 y se reforzaron
+SEC-06, SEC-07 y SEC-08. El instalador conserva archivos personalizados, deja
+propuestas en incoming y marca las operaciones incompletas. El mantenedor
+conserva la decisión de publicación y revisión de riesgos pendientes.
+
+El [informe de fase](reports/PHASE_12_5_1_REPORT.md) enumera rutas, evidencias y
+límites. [Calidad](QUALITY_REPORT.md) recoge comandos y resultados. Para
+revertir esta entrega local, revisar solapamientos y aplicar el diff inverso.
+Las instalaciones sintéticas fueron temporales. El procedimiento de
+[recuperación de proyectos](INTEGRATION_BOOTSTRAP.md#revisión-instalada-y-recuperación)
+describe las copias verificadas y la intervención manual.

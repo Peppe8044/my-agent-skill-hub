@@ -58,3 +58,13 @@ local. Sin inferencia, instalaciones de dependencias ni publicacion.
 ## Fase 12.4
 
 Usuarios: equipos Godot, web, API, ciencia de datos y SRE. Criterio: altas core/minimal sin red, opciones explicitas y actualizaciones conservadoras. Alcance: CLI y configuracion local. Riesgo: ampliar permisos o borrar componentes si el manifiesto es ambiguo. Evidencia: proyectos sinteticos y suite completa.
+
+## Fase 12.5.1
+
+Candidato estable restringido para mantenedores y operadores supervisados.
+Incluye core/minimal, agentes y skills propios, Godot y pixel art local.
+Aceptación mediante pruebas sintéticas de policy, procedencia, lanzamiento sin
+escrituras de instalación, inventario MCP y recuperación. Los límites son
+sin clientes reales, servicios, credenciales, dependencias ni integración
+externa. Los riesgos principales son configuraciones locales engañosas,
+instalaciones incompletas y precedencia de configuración del runtime.

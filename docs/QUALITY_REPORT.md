@@ -250,3 +250,25 @@ Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y contr
 - Foco 63/63 (218.222 s). Suite completa 192/192 (281.977 s). Se ejercitaron altas, perfiles explícitos, actualización, manifiestos antiguos, personalizaciones, inventario propio, Godot y delegación bloqueada.
 - Pasaron validate, report check, check-docs contra origin/main, diff check y ast.parse para los siete archivos Python modificados. Se comprobó por separado el ledger del árbol de trabajo porque check-docs revisa commits hasta HEAD.
 - El lanzamiento y la descarga explícita se probaron mediante simulación. validate omitió hashes de submódulos y hooks ECC por falta de inicialización. Sin medición de consumo de la sesión ni prueba de runtime real.
+
+## Fase 12.5.1
+
+- 30 pruebas focalizadas finales en 54.599 s. La corrida complementaria de 41
+  pruebas en 104.675 s incluyó herencia y delegación bloqueada. La primera
+  ronda de 95 detectó dos fallos de respaldo y expectativas. Ambos pasaron
+  tras la corrección. Suite completa de 201 pruebas en 318.348 s, una sola
+  corrida y salida 0.
+- Un fallo tras modificar settings y escribir parte del manifiesto restauró
+  los bytes previos y permitió reintentar. Un fallo persistente dejó la
+  marca y bloqueó launch. Rollback rechazó traversal, respaldo enlazado y
+  manifiesto modificado. También se verificó el rechazo de junctions en Windows
+  y la restauración de settings y hooks_state.
+- Pasaron `validate`, `check-docs --base origin/main`, `git diff --check` y
+  el análisis sintáctico de 12 archivos Python. `validate` omitió hashes
+  externos y hooks ECC por submódulos sin inicializar.
+- `report check` predeterminado devolvió 1 por deriva al incorporar el ledger
+  local. `report check --usage-dir .agent-hub/nonexistent-phase-12-5-1-usage`
+  devolvió 0 para todos los informes. Ambos informes se generaron con el
+  directorio vacío para que cada fase use su evidencia declarada.
+- Sin ejecución real de clientes, conexiones MCP ni prueba de aislamiento.
+  `REAL_LAUNCH_APPROVED = False`. Consumo y costo de Codex no medidos.

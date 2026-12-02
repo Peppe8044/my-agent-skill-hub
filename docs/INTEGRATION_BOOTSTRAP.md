@@ -38,3 +38,38 @@ External skill activation is deny-by-default until a reviewed registry entry sup
 - Harness Engineering: reference catalog, not a server.
 
 Run python scripts/hub.py integrations --target PATH for local prerequisite and checkout status. Runtime is not considered healthy until a real MCP handshake, authenticated tool call and applicable service probe pass. No model execution or service health is asserted by static checks.
+
+## Revisión instalada y recuperación
+
+La instalación o actualización escribe `hub_revision.commit` a partir de
+`HEAD` y `hub_revision.state` como `clean`, `modified` o `unverified`.
+La condición de trabajo incluye cambios rastreados, archivos sin seguimiento
+y entradas ignoradas que puedan afectar insumos de la instalación. Un SHA
+con estado `modified` identifica la base y el proyecto queda bloqueado para
+launch hasta actualizar desde un checkout limpio y verificable.
+
+En un proyecto instalado, launch compara la revisión y exige integridad de los
+archivos gestionados y reconciliación de `.agent-hub/incoming`. La revisión
+ausente o distinta requiere ejecutar `python scripts/hub.py update --target PATH`
+desde la revisión limpia elegida. La operación migra el manifiesto sin cambiar
+el paquete conocido, el perfil MCP guardado ni los ajustes válidos del usuario.
+Para manifiestos con paquete desconocido, verificar la instalación y proceder
+con una selección explícita en install. Launch del Hub central valida su propio
+checkout limpio, toma su configuración local y usa minimal por defecto. El
+Hub central carece de manifiesto de instalación.
+
+Rollback valida de antemano metadatos, rutas y hashes de la copia. Conserva
+cambios posteriores del usuario y rechaza manifiestos alterados. Los respaldos
+del esquema anterior requieren revisión manual. Si queda
+`.agent-hub/installation-pending`, detener operaciones, conservar el estado,
+identificar el respaldo indicado por la marca y reconciliar los archivos
+afectados con sus hashes. Si no hay respaldo completo, utilizar una copia
+conocida del proyecto. Retirar la marca únicamente al concluir la
+recuperación manual y verificar la instalación. La recuperación en proceso
+restaura bytes de archivos. Pueden quedar directorios vacíos y respaldos.
+La operación presupone que el operador evita ediciones concurrentes.
+
+El preflight de Codex comprueba nombres habilitados, transporte HTTP
+streamable y endpoints aprobados. Respeta servidores deshabilitados y exige
+un inventario efectivo sin servidores activos para minimal. La cobertura
+actual se limita a pruebas sintéticas de la configuración.

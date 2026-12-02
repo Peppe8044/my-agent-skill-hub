@@ -163,3 +163,10 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - new y bootstrap aceptan --profile full. install y bootstrap requieren --fetch para descargar submodulos en full. --no-fetch sigue disponible.
 - update conserva el paquete y perfil MCP instalados. Un paquete ausente o desconocido requiere revision. Un perfil MCP ausente se resuelve como minimal.
 - launch aplica el perfil MCP guardado o un override de sesion. Codex valida el endpoint de un servidor habilitado antes de reutilizarlo. El sondeo de Agent Memory requiere bootstrap --probe-memory.
+
+## Fase 12.5.1
+
+- El lanzador exige coincidencia con una revisión Git limpia. Update explícito migra manifiestos y conserva personalizaciones y perfiles.
+- Validación estricta del hook obligatorio y del inventario MCP efectivo de Codex.
+- Preflight de rutas y respaldos. Recuperación ante errores de escritura y bloqueo ante operaciones incompletas.
+- Alcance candidato core/minimal con supervisión humana y registro de la revisión independiente parcial.

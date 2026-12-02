@@ -212,7 +212,8 @@ class PlacementTests(ExternalBase):
         again = self.go()
         self.assertTrue(again["external"]["status"].startswith("unavailable"))
         self.assertEqual({k for k in before if k != ".agent-hub/manifest.json"},
-                         {k for k in tree(self.p) if k != ".agent-hub/manifest.json"})
+                         {k for k in tree(self.p) if k != ".agent-hub/manifest.json"
+                          and not k.startswith(".agent-hub/backups/")})
         self.assertIn(".claude/skills/alpha/SKILL.md", self.manifest()["files"])
         self.assertIn(".claude/skills/alpha/SKILL.md", self.manifest()["external"])
 
