@@ -1,7 +1,9 @@
-# Fase 12.5.1 ? Hardening para versión estable restringida
+# Fase 12.6 ? Validacion final y aprobacion estable restringida
 
-- Launch exige una revisión Git limpia y coincidente. Update explícito migra manifiestos sin sustituir personalizaciones válidas.
-- Se reforzaron los hooks obligatorios, el preflight MCP y la recuperación si fallan escrituras.
-- Core/minimal es candidato restringido. REAL_LAUNCH_APPROVED sigue False y los clientes independientes siguen sin verificar.
+- Instalacion real desde el commit publicado 32ba908.
+- Core/minimal predeterminado, 142 archivos gestionados, 30 agentes y 43 skills por runtime.
+- Integridad, hooks y actualizacion explicita verificados.
+- El mantenedor aprobo el alcance estable restringido y autorizo el merge del PR 12.
+- REAL_LAUNCH_APPROVED permanece False.
 
-[Reporte completo](PHASE_12_5_1_REPORT.md)
+[Reporte completo](PHASE_12_6_REPORT.md)

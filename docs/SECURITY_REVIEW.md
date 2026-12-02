@@ -123,3 +123,13 @@ El candidato restringido se limita a core/minimal, capacidades propias, Godot
 y pixel art local con supervisión humana. `REAL_LAUNCH_APPROVED = False`.
 Los lanzamientos independientes y la instalación en indie-game-studio siguen
 sin verificar. La fase carece de aprobación para publicación o ejecución real.
+
+## Fase 12.6 - Veredicto restringido
+
+Validacion local satisfactoria para instalacion core/minimal.
+Aprobacion del mantenedor registrada.
+
+Los clientes independientes conservan estado NOT_VERIFIED.
+La delegacion automatica permanece BLOCKED.
+Las integraciones externas no forman parte del alcance aprobado.
+La aprobacion no constituye certificacion integral de seguridad.

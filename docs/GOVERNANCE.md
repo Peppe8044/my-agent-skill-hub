@@ -74,3 +74,13 @@ efectiva y la delegación automática continúa bloqueada.
 cooperativos. El aislamiento efectivo depende del sistema operativo, los clientes
 y su configuración. Aplicar los controles de revisión y recuperación de
 [instalación](INTEGRATION_BOOTSTRAP.md) antes de autorizar el uso.
+
+## Aprobacion del mantenedor - Fase 12.6
+
+El mantenedor aprueba expresamente el alcance Stable Restricted de
+core/minimal y autoriza el merge del PR 12 sobre el candidato 32ba908,
+con registro documental de cierre y verificaciones Git finales.
+
+Se mantiene supervision humana obligatoria. No se aprueba delegacion
+automatica, integraciones experimentales ni aislamiento integral.
+REAL_LAUNCH_APPROVED permanece False.

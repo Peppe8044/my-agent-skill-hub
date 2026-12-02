@@ -170,3 +170,10 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - Validación estricta del hook obligatorio y del inventario MCP efectivo de Codex.
 - Preflight de rutas y respaldos. Recuperación ante errores de escritura y bloqueo ante operaciones incompletas.
 - Alcance candidato core/minimal con supervisión humana y registro de la revisión independiente parcial.
+
+## Fase 12.6 - Stable Restricted
+
+- Validacion real de instalacion core/minimal.
+- Revision Git fijada y hooks obligatorios comprobados.
+- Aprobacion del alcance estable restringido registrada.
+- Delegacion automatica e integraciones experimentales excluidas.

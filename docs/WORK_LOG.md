@@ -399,3 +399,12 @@ revertir esta entrega local, revisar solapamientos y aplicar el diff inverso.
 Las instalaciones sintéticas fueron temporales. El procedimiento de
 [recuperación de proyectos](INTEGRATION_BOOTSTRAP.md#revisión-instalada-y-recuperación)
 describe las copias verificadas y la intervención manual.
+
+## Fase 12.6 - Cierre de validacion
+
+Instalacion real core/minimal desde 32ba908, 142 archivos gestionados,
+30 agentes y 43 skills por runtime. Integridad y dos verificaciones
+de hooks aprobadas. Actualizacion explicita sin conflictos.
+Ledger no creado ni alterado. Sin nuevas inferencias de Claude o Codex.
+
+El mantenedor aprobo Stable Restricted y autorizo el merge del PR 12.

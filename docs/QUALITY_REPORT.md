@@ -272,3 +272,10 @@ Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y contr
   directorio vacío para que cada fase use su evidencia declarada.
 - Sin ejecución real de clientes, conexiones MCP ni prueba de aislamiento.
   `REAL_LAUNCH_APPROVED = False`. Consumo y costo de Codex no medidos.
+
+## Fase 12.6
+
+CI 46797275633 aprobado. Suite previa: 201 pruebas.
+Laboratorio: integridad correcta, cero conflictos, 142 archivos.
+Model Guard y Usage Tracker verificados dos veces.
+Runtime independiente, aislamiento y componentes externos pendientes.

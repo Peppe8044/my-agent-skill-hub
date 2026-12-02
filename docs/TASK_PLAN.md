@@ -76,3 +76,12 @@ Verificar defaults y manifiestos. Cambiar los puntos de entrada existentes sin c
 3. Revalidar el inventario MCP efectivo y probar restauración, rutas y bloqueo residual.
 4. Ejecutar pruebas focalizadas, suite completa y verificaciones de documentación.
 5. Entregar evidencia local y límites de aprobación al mantenedor.
+
+## Cierre fase 12.6 y siguiente fase
+
+- [x] Validacion local del candidato core/minimal.
+- [x] Aprobacion del mantenedor.
+- [ ] CI final del registro documental.
+- [ ] Merge y comprobacion de contenido funcional.
+- [ ] Fase 13: instalacion en Indie Game Studio.
+- [ ] Fase 14: diseno y desarrollo de Dungeon Architect.
