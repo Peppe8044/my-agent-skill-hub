@@ -124,6 +124,7 @@ class ExternalBase(Isolated, unittest.TestCase):
     def go(self, **kw):
         kw.setdefault("home", self._home.name)
         kw.setdefault("runtime_scan", False)
+        kw.setdefault("profile", "full")
         return install(self.root, self.p, fetch_external=False, **kw)
 
     def catalog(self, *args):

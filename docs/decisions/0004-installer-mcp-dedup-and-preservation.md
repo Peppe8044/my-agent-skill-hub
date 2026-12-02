@@ -1,5 +1,7 @@
 # ADR-0004: Instalador con deduplicación de MCP y preservación de archivos
 
+Actualización de la fase 12.4. Las altas usan core/minimal y la descarga requiere --fetch en full. La deduplicación descrita sigue aplicando cuando se seleccionan ambos perfiles full.
+
 - Estado: Aceptada
 - Fecha: 2026-11-27
 - Contexto: `install` por defecto escribía definiciones MCP de GitHub y ClickUp aunque el usuario ya tuviera servidores equivalentes (por ejemplo `claude.ai ClickUp` ya conectado como conector), y el README afirmaba "No activa MCP, hooks ni ejecuta código externo", lo que contradecía el comportamiento real (se copia el hook `model_guard` y se declaran servidores MCP). Además, los archivos JSON de configuración del proyecto no deben perderse ni sobrescribirse.

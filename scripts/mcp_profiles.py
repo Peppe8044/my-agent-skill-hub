@@ -24,10 +24,8 @@ def selected_servers(root, profile):
     return {name: servers[name] for name in PROFILES[profile]}
 
 
-def match(name, expected, candidate, url):
-    return candidate == name or (
-        isinstance(url, str) and url.rstrip("/").lower() == expected["url"].rstrip("/").lower()
-    )
+def matches_endpoint(expected, url):
+    return isinstance(url, str) and url.rstrip("/") == expected["url"].rstrip("/")
 
 
 def launch_claude(cmd, target, environ, desired):
@@ -48,7 +46,7 @@ def launch_claude(cmd, target, environ, desired):
         selected[name] = next(
             (entry for entry in servers.values()
              if isinstance(entry, dict)
-             and match(name, expected, "", entry.get("url"))
+             and matches_endpoint(expected, entry.get("url"))
              and entry.get("type", "http") == "http"),
             expected,
         )
@@ -94,7 +92,11 @@ def codex_flags(executable, target, environ, desired, *, query=None):
     keep = set()
     for name, expected in desired.items():
         candidates = [candidate for candidate, row in before.items()
-                      if match(name, expected, candidate, (row.get("transport") or {}).get("url"))]
+                      if matches_endpoint(expected, (row.get("transport") or {}).get("url"))]
+        if name in before and name not in candidates:
+            if before[name]["enabled"]:
+                raise ValueError(f"Codex MCP server {name} does not match the registered endpoint")
+            continue
         if candidates:
             # A user-disabled integration stays disabled. Aliases share one provider slot.
             candidate = next((c for c in candidates if before[c]["enabled"]), None)

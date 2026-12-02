@@ -1,10 +1,9 @@
-# Fase 12.3 ? Validacion experimental de eficiencia
+# Fase 12.4 ? Configuración óptima por defecto
 
-- Codex: reduccion agregada A/B de tokens totales de 6.36%.
-- Claude Haiku: reduccion de entrada de 17.64% y de tokens totales de 15.86%.
-- Claude: consumo ponderado aumento 17.78% debido a diferencias de cache y salida.
-- Siete inferencias completadas con respuestas correctas.
-- El ahorro de cuota semanal y la eficiencia integral del Hub siguen sin demostrarse.
-- Revision independiente de seguridad pendiente. REAL_LAUNCH_APPROVED permanece False.
+- Las altas con install, new y bootstrap usan core/minimal.
+- Full y los perfiles MCP explícitos siguen disponibles. La descarga requiere --fetch con full.
+- Update conserva el paquete instalado. Launch aplica el perfil de sesión guardado o explícito.
+- Se verificaron 30 agentes, 43 skills y las herramientas locales de Godot.
+- Pasaron 63 pruebas focalizadas y 192 en la suite completa.
 
-[Reporte completo](PHASE_12_3_REPORT.md)
+[Reporte completo](PHASE_12_4_REPORT.md)

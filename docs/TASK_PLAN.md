@@ -64,3 +64,7 @@ del mantenedor. Las reservas desconocidas requieren recuperacion del operador.
 Integracion, pruebas y reporte de 19 secciones completados. Suite final
 de 187 pruebas aprobadas. Quedan pendientes la revision del runtime real
 de Codex y la verificacion local de Pillow 13.0.0 en un entorno autorizado.
+
+## Fase 12.4
+
+Verificar defaults y manifiestos. Cambiar los puntos de entrada existentes sin cambiar el stack. Probar altas, perfiles, actualizacion y lanzamiento simulado. Ejecutar suite y generar informe determinista.

@@ -1,6 +1,8 @@
 # Integration lifecycle
 
-El paquete de instalación `--profile full|core` y el perfil de sesión `--mcp-profile` son independientes. `install`, `new` y `bootstrap` guardan el perfil en el manifiesto. `update` lo conserva o lo cambia con el mismo argumento. Los manifiestos anteriores adoptan `minimal` en la primera actualización. El argumento en `launch` solo afecta esa sesión.
+Las instalaciones nuevas usan el paquete `core` y el perfil MCP `minimal`. Los dos perfiles son independientes. `install`, `new` y `bootstrap` aceptan `--profile full` y `--mcp-profile`. Para descargar submódulos en una instalación `full`, usa `--fetch` con `install` o `bootstrap`. `--no-fetch` sigue disponible y `new` usa el checkout local. `bootstrap --probe-memory` habilita el sondeo de salud de Agent Memory.
+
+`update` conserva el paquete instalado y acepta `--mcp-profile` para cambiar el perfil de sesión guardado. `install` y `bootstrap` sin selección de paquete también conservan el paquete existente. Si falta el perfil MCP, se guarda `minimal`. Si falta el paquete o es desconocido, revisa el manifiesto antes de actualizar o lanzar. Tras verificar qué paquete corresponde, puedes seleccionarlo explícitamente en `install` o `bootstrap`. El perfil indicado en `launch` solo afecta esa sesión.
 
 | Perfil | Capacidades |
 |---|---|
@@ -12,14 +14,16 @@ El paquete de instalación `--profile full|core` y el perfil de sesión `--mcp-p
 | `full` | Integraciones MCP autorizadas en el registro y capacidades locales |
 
 ```powershell
-python scripts/hub.py install --target PATH --no-fetch --mcp-profile development
+python scripts/hub.py install --target PATH --mcp-profile development
+python scripts/hub.py bootstrap --target PATH --profile full --fetch
+python scripts/hub.py new --name mi-juego --kind godot --profile full
 python scripts/hub.py launch --target PATH --mcp-profile github
 python scripts/hub.py launch --target PATH --client codex --mcp-profile management
 python scripts/hub.py update --target PATH --mcp-profile minimal
 ```
 
 - **Claude Code.** El launcher carga una configuración temporal con `--strict-mcp-config` y desactiva los conectores de claude.ai con `ENABLE_CLAUDEAI_MCP_SERVERS=false`. Reutiliza configuraciones HTTP de proyecto que apunten al endpoint registrado. Las políticas de MCP administradas tienen precedencia. La verificación de esta fase usó llamadas simuladas. [Referencia de Claude CLI](https://code.claude.com/docs/en/cli-reference)
-- **Codex CLI.** El launcher desactiva Apps y plugins para evitar duplicidades con MCP. Reusa un servidor configurado y habilitado que coincida por nombre o URL y desactiva el resto para la sesión. Compara el inventario efectivo antes de abrir Codex y detiene el lanzamiento si no coincide. La prueba de estas opciones usó Codex CLI 0.172.0. [Referencia de configuración de Codex](https://developers.openai.com/codex/config-reference)
+- **Codex CLI.** El launcher desactiva Apps y plugins para evitar duplicidades con MCP. Reusa un servidor configurado y habilitado que coincida con el endpoint del registro y desactiva el resto para la sesión. Compara el inventario efectivo antes de abrir Codex y detiene el lanzamiento si no coincide. La fase 12.4 verificó esta selección con inventarios simulados. [Referencia de configuración de Codex](https://developers.openai.com/codex/config-reference)
 - **Compatibilidad.** El acceso directo al cliente usa sus propias reglas. Las herramientas nativas y las integraciones que administra el host de Codex Apps, IDE o escritorio dependen de ese host. Una sesión gestionada puede requerir autenticar el MCP seleccionado aunque la App correspondiente tenga una cuenta vinculada.
 - **Instalación y configuración previa.** Se preservan los servidores existentes en disco al cambiar de perfil. Para el paquete y perfil MCP `full`, el instalador conserva la declaración compatible de GitHub y ClickUp con deduplicación de ADR 0004. El sondeo heredado de Claude es optativo con `--runtime-mcp-scan` en ese caso.
 

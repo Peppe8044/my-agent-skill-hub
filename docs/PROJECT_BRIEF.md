@@ -54,3 +54,7 @@ La evidencia sera una instalacion limpia, operaciones CLI sobre el demo y
 los gates del Hub. La compuerta real de delegacion permanece cerrada.
 El alcance se limita a las diferencias de los PR indicados y su adaptacion
 local. Sin inferencia, instalaciones de dependencias ni publicacion.
+
+## Fase 12.4
+
+Usuarios: equipos Godot, web, API, ciencia de datos y SRE. Criterio: altas core/minimal sin red, opciones explicitas y actualizaciones conservadoras. Alcance: CLI y configuracion local. Riesgo: ampliar permisos o borrar componentes si el manifiesto es ambiguo. Evidencia: proyectos sinteticos y suite completa.

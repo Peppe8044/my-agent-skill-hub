@@ -65,12 +65,12 @@ def probe_memory():
     except (OSError,ValueError):
         return {"state":"unreachable"}
 
-def bootstrap(root,target,fetch_external=True,*,runtime_scan=False,home=None,runner=None,which=None,mcp_profile=None):
+def bootstrap(root,target,fetch_external=False,*,profile=None,probe_agent_memory=False,runtime_scan=False,home=None,runner=None,which=None,mcp_profile=None):
     root,target=Path(root).resolve(),Path(target).resolve()
-    result=install(root,target,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
+    result=install(root,target,profile,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
     errors=verify_project(target)
     report={"installation":result,"static_errors":errors,"environment":status(root,target),
-            "agentmemory":probe_memory(),
+            "agentmemory":probe_memory() if probe_agent_memory else {"state":"not requested"},
             "openviking":"provider, isolated server and retrieval test required",
             "ecc":"review project-local hooks and model routing before activation",
             "mcp":"configuration only; interactive authentication and tool calls required",
@@ -97,8 +97,7 @@ def update(root,target,fetch_external=False,*,runtime_scan=False,home=None,runne
     manifest=target/".agent-hub/manifest.json"
     if not manifest.is_file():
         raise ValueError("Not an Agent Hub project (no .agent-hub/manifest.json); use install")
-    profile=json.loads(manifest.read_text(encoding="utf-8")).get("profile","full")
-    result=install(root,target,profile,fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
+    result=install(root,target,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
     return {"installation":result,"static_errors":verify_project(target),
             "pending_reconciliation":pending_reconciliation(target)}
 def verify_hub(root):

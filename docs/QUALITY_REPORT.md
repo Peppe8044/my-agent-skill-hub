@@ -244,3 +244,9 @@ Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y contr
 - Calidad sintetica: 7/7 respuestas correctas.
 - Objetivo de reduccion total del 30%: no alcanzado.
 - Seguridad integral y ahorro de cuota: pendientes de validacion.
+
+## Fase 12.4
+
+- Foco 63/63 (218.222 s). Suite completa 192/192 (281.977 s). Se ejercitaron altas, perfiles explícitos, actualización, manifiestos antiguos, personalizaciones, inventario propio, Godot y delegación bloqueada.
+- Pasaron validate, report check, check-docs contra origin/main, diff check y ast.parse para los siete archivos Python modificados. Se comprobó por separado el ledger del árbol de trabajo porque check-docs revisa commits hasta HEAD.
+- El lanzamiento y la descarga explícita se probaron mediante simulación. validate omitió hashes de submódulos y hooks ECC por falta de inicialización. Sin medición de consumo de la sesión ni prueba de runtime real.

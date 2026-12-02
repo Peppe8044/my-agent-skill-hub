@@ -369,3 +369,11 @@ el ledger y revertir los cambios versionados con la compuerta cerrada.
 ## 2026-12-01 - Fase 12.3
 
 Piloto de eficiencia completado con cinco inferencias Codex y dos Claude Haiku. Todas las respuestas evaluadas fueron correctas. Se conservaron las evidencias locales. Sin cambios funcionales ni activacion de integraciones. Revision de seguridad pendiente.
+
+## Fase 12.4
+
+2026-12-01 (America/Santiago). Se ajustaron los puntos de entrada locales para instalar core/minimal sin descargar ni sondear integraciones por defecto. Se conservaron los perfiles existentes y se bloqueó la inferencia de paquete cuando falta el dato del manifiesto. Codex verifica el endpoint registrado antes de reutilizar un servidor habilitado. El informe enumera código, pruebas, documentación y decisiones.
+
+Pasaron 63 pruebas focalizadas y 192 de la suite. Pasaron la validación del Hub, la sintaxis Python, la comprobación del informe, el control documental y el diff check. Los submódulos sin inicializar limitaron la validación externa. El mantenedor conserva la revisión independiente y la autorización de cualquier prueba real. Para revertir el código de la fase, aplicar el diff inverso de esta entrega local tras revisar solapamientos. Los proyectos sintéticos fueron temporales.
+
+[Informe de fase 12.4](reports/PHASE_12_4_REPORT.md)

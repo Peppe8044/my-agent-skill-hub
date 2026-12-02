@@ -1,0 +1,176 @@
+{
+  "phase": "12.4",
+  "title": "Configuración óptima por defecto",
+  "brief_latest": true,
+  "objective": "Instalar core/minimal en proyectos nuevos y reservar las descargas e integraciones para selecciones explícitas.",
+  "executive_summary": [
+    "Las altas con install, new y bootstrap usan core/minimal.",
+    "Full y los perfiles MCP explícitos siguen disponibles. La descarga requiere --fetch con full.",
+    "Update conserva el paquete instalado. Launch aplica el perfil de sesión guardado o explícito.",
+    "Se verificaron 30 agentes, 43 skills y las herramientas locales de Godot.",
+    "Pasaron 63 pruebas focalizadas y 192 en la suite completa."
+  ],
+  "initial_state": [
+    "Base 13f7a99e022d700624b398ad11e0a00fb7f10c35 en integration/game-studio-core.",
+    "Install y bootstrap usaban full con descarga implícita. New instalaba full desde el checkout. MCP ya tenía minimal como respaldo.",
+    "Update suponía full cuando el manifiesto carecía del paquete. Bootstrap sondeaba Agent Memory por defecto."
+  ],
+  "final_state": [
+    "Core/minimal en las altas. Full local y perfiles MCP disponibles mediante selección explícita.",
+    "Sin descarga ni sondeo de Agent Memory por defecto.",
+    "Conservación de archivos locales y perfiles existentes. Manifiesto con paquete ausente o inválido bloquea operaciones implícitas.",
+    "REAL_LAUNCH_APPROVED sigue False."
+  ],
+  "components": [
+    "CLI y resolución de perfiles en install, new, bootstrap y update.",
+    "Validación del endpoint registrado para reutilizar un MCP habilitado en Codex.",
+    "Pruebas sobre proyectos temporales con clientes, Git de descarga y sondeos simulados."
+  ],
+  "files": {
+    "created": [
+      "docs/reports/data/PHASE_12_4.json",
+      "docs/reports/PHASE_12_4_REPORT.md"
+    ],
+    "modified": [
+      "README.md",
+      "docs/CHANGELOG.md",
+      "docs/INTEGRATION_BOOTSTRAP.md",
+      "docs/PROJECT_BRIEF.md",
+      "docs/QUALITY_REPORT.md",
+      "docs/SECURITY_REVIEW.md",
+      "docs/TASK_PLAN.md",
+      "docs/WORK_LOG.md",
+      "docs/decisions/0004-installer-mcp-dedup-and-preservation.md",
+      "docs/reports/LATEST_REPORT.md",
+      "scripts/bootstrap.py",
+      "scripts/hub.py",
+      "scripts/mcp_profiles.py",
+      "scripts/project_install.py",
+      "tests/test_external_install.py",
+      "tests/test_mcp_profiles.py",
+      "tests/test_project_install.py"
+    ]
+  },
+  "versions": [
+    "Python 3.13.15 en Windows.",
+    "Se reutilizaron unittest, los registros y el generador existentes. Cero dependencias nuevas."
+  ],
+  "commands": [
+    {
+      "cmd": "python -m unittest tests.test_mcp_profiles tests.test_project_install tests.test_bootstrap tests.test_external_install tests.test_inheritance tests.test_delegation",
+      "result": "63 pruebas aprobadas tras corregir la aserción de descarga."
+    },
+    {
+      "cmd": "python -m unittest discover -s tests",
+      "result": "192 pruebas aprobadas."
+    },
+    {
+      "cmd": "python scripts/hub.py validate",
+      "result": "Código 0. Las comprobaciones externas con submódulos sin inicializar se omitieron."
+    },
+    {
+      "cmd": "python scripts/hub.py report render --data docs/reports/data/PHASE_12_4.json",
+      "result": "Reporte generado con la plantilla existente."
+    },
+    {
+      "cmd": "python scripts/hub.py report latest",
+      "result": "Índice actualizado."
+    },
+    {
+      "cmd": "python scripts/hub.py report check",
+      "result": "Código 0."
+    },
+    {
+      "cmd": "python scripts/hub.py check-docs --base origin/main",
+      "result": "Código 0. Adicionalmente se verificó la presencia del ledger y del changelog en el diff local."
+    },
+    {
+      "cmd": "git diff --check",
+      "result": "Código 0."
+    }
+  ],
+  "tests": [
+    {
+      "name": "Pruebas focalizadas",
+      "status": "passed",
+      "evidence": "63 en 218.222 s."
+    },
+    {
+      "name": "Suite completa",
+      "status": "passed",
+      "evidence": "192 en 281.977 s."
+    },
+    {
+      "name": "Sintaxis Python",
+      "status": "passed",
+      "evidence": "ast.parse sobre los siete archivos Python modificados."
+    },
+    {
+      "name": "Validación del Hub y documentación",
+      "status": "passed",
+      "evidence": "validate, report check, check-docs y diff check."
+    },
+    {
+      "name": "Verificación de hashes externos y hooks ECC",
+      "status": "pending",
+      "evidence": "Submódulos sin inicializar."
+    },
+    {
+      "name": "Consumo de la sesión Codex",
+      "status": "not-measured",
+      "evidence": "Sin telemetría de uso disponible para esta sesión. Sin subagentes, Claude ni inferencias de prueba."
+    }
+  ],
+  "evidence": [
+    "Se verificaron los manifiestos core/minimal de las tres altas y el inventario de los dos directorios de skills.",
+    "Se verificaron full explícito, conservación de core y full, --no-fetch y submodule update --init solo ante --fetch y full.",
+    "Launch conservó el perfil guardado con override temporal. El MCP local permaneció idéntico y un manifiesto sin paquete bloqueó el arranque.",
+    "Los tests de delegación verificaron el bloqueo del lanzamiento real."
+  ],
+  "risks": [
+    "Los submódulos sin inicializar limitan la verificación de hashes externos y hooks ECC.",
+    "El comportamiento de clientes, autenticación y políticas administradas se verificó mediante simulación local.",
+    "La revisión independiente de seguridad sigue pendiente."
+  ],
+  "decisions": [
+    {
+      "decision": "Resolver el paquete en el instalador",
+      "why": "Un único punto aplica core a altas y conserva el paquete en reinstalaciones y actualizaciones."
+    },
+    {
+      "decision": "Resolver MCP ausente como minimal y bloquear si el paquete no se conoce",
+      "why": "Evitar suposiciones que puedan retirar componentes o ampliar capacidades."
+    },
+    {
+      "decision": "Reservar las operaciones externas a opciones explícitas",
+      "why": "Separar la selección del paquete, la descarga, el sondeo y el perfil de sesión."
+    }
+  ],
+  "tokens": [],
+  "duration": "Pruebas focalizadas finales: 218.222 s. Suite completa: 281.977 s. Duración completa de la fase no medida.",
+  "problems": [
+    {
+      "problem": "La primera corrida focalizada contó un rev-parse local de ECC como descarga",
+      "solution": "Filtrar por submodule y comprobar la invocación exacta autorizada. La repetición focalizada pasó."
+    }
+  ],
+  "pending": [
+    "Consumo principal de entrada sin caché y salida, costo y duración total no medidos. Ejecutores delegados: ninguno.",
+    "Validación externa de hashes de submódulos, pruebas de clientes reales y revisión independiente fuera del alcance."
+  ],
+  "authorizations": [
+    "La delegación real continúa bloqueada. Cualquier activación externa o prueba de cliente real queda sujeta a autorización."
+  ],
+  "github": {
+    "commits": [
+      "Base 13f7a99e022d700624b398ad11e0a00fb7f10c35. Esta fase no creó commits."
+    ],
+    "prs": [
+      "#12"
+    ],
+    "links": [
+      "https://github.com/Peppe8044/my-agent-skill-hub/pull/12"
+    ]
+  },
+  "next_phase": "Fase cerrada con entrega local. No se inició otra fase."
+}

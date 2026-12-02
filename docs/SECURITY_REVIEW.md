@@ -93,3 +93,9 @@ usuario. La configuracion administrada prevalece sobre los overrides CLI.
 
 `REAL_LAUNCH_APPROVED = False`. Se preserva el bloqueo de la delegacion
 cooperativa de PR 11. Los riesgos pendientes del ADR 0008 siguen abiertos.
+
+## Fase 12.4
+
+- Configuracion de confianza delimitada por el paquete instalado y el perfil MCP seleccionado. Un paquete ausente o desconocido detiene update y launch antes de escribir o iniciar el cliente. Un perfil MCP ausente usa minimal.
+- Las altas por defecto omiten la descarga y el sondeo de Agent Memory. Codex comprueba el endpoint del registro antes de reutilizar un servidor habilitado con el mismo nombre.
+- Riesgo residual. Los perfiles con acceso externo requieren endpoints y autenticacion revisados por el operador. El cliente directo y las politicas administradas conservan sus reglas. La revision independiente y las pruebas de clientes reales siguen pendientes.

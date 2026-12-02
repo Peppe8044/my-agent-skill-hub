@@ -156,3 +156,10 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - Documentados benchmarks reales de eficiencia con Codex y Claude.
 - Registradas diferencias de cache, contexto, consumo y limitaciones.
 - Sin cambios funcionales.
+
+## Fase 12.4
+
+- Las altas con install, new y bootstrap usan core/minimal. Los proyectos Godot conservan las herramientas locales de pixel art.
+- new y bootstrap aceptan --profile full. install y bootstrap requieren --fetch para descargar submodulos en full. --no-fetch sigue disponible.
+- update conserva el paquete y perfil MCP instalados. Un paquete ausente o desconocido requiere revision. Un perfil MCP ausente se resuelve como minimal.
+- launch aplica el perfil MCP guardado o un override de sesion. Codex valida el endpoint de un servidor habilitado antes de reutilizarlo. El sondeo de Agent Memory requiere bootstrap --probe-memory.

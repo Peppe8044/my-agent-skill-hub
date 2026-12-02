@@ -273,16 +273,32 @@ def _prune_backups(base, keep=5):
         shutil.rmtree(old, ignore_errors=True)
 
 
-def install(root, target, profile="full", fetch_external=True, *, home=None,
+def install(root, target, profile=None, fetch_external=False, *, home=None,
             runtime_scan=False, runner=None, which=None, mcp_profile=None):
     root, target = Path(root).resolve(), Path(target).resolve()
     if target == root or root in target.parents and target.parent != root / "workspaces":
         # Nested workspaces are supported, but never overwrite the hub itself.
         if target == root or root / "external" in target.parents:
             raise ValueError("Unsafe installation target")
-    if profile not in {"full", "core"}:
+    ltarget = lp(target)
+    manifest_path = ltarget / ".agent-hub/manifest.json"
+    def safe_path(rel):
+        p = target / rel
+        if not p.resolve().is_relative_to(target) or any(q.is_symlink() for q in [p, *p.parents] if q != target and target in q.parents):
+            raise ValueError(f"Unsafe path: {rel}")
+        return lp(p)
+    safe_path(".agent-hub/manifest.json")
+    previous = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"files": {}}
+    if not isinstance(previous, dict) or not isinstance(previous.get("files"), dict):
+        raise ValueError("Invalid Agent Hub manifest")
+    if profile is None:
+        profile = previous.get("profile") if manifest_path.exists() else "core"
+        if profile not in ("full", "core"):
+            raise ValueError("Missing or unknown installation profile in manifest; review it before proceeding")
+    mcp_profile = mcp_profile or previous.get("mcp_profile", DEFAULT)
+    if profile not in ("full", "core"):
         raise ValueError("Unknown installation profile")
-    if mcp_profile is not None and mcp_profile not in PROFILES:
+    if not isinstance(mcp_profile, str) or mcp_profile not in PROFILES:
         raise ValueError("Unknown MCP profile")
     home = default_home() if home is None else home
     runner = runner or default_runner
@@ -325,15 +341,6 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
     if legacy or profile != "full":
         add(".agent-hub/external-catalog.json", (json.dumps(catalog, indent=2)+"\n").encode())
     add(".agent-hub/README.md", b"# Agent Hub\nOwn agents and skills are installed. Approved external skills are active or searchable via .agent-hub/bin/catalog.py; Use the hub launch command for MCP profiles. Integrations require their own authentication.\n")
-    ltarget = lp(target)
-    manifest_path = ltarget / ".agent-hub/manifest.json"
-    def safe_path(rel):
-        p = target / rel
-        if not p.resolve().is_relative_to(target) or any(q.is_symlink() for q in [p, *p.parents] if q != target and target in q.parents):
-            raise ValueError(f"Unsafe path: {rel}")
-        return lp(p)
-    safe_path(".agent-hub/manifest.json")
-    previous = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"files": {}}
     codex_template = root / "templates/codex/config.toml"
     if codex_template.is_file():
         add(".codex/config.toml", codex_template.read_bytes())
@@ -438,9 +445,6 @@ def install(root, target, profile="full", fetch_external=True, *, home=None,
     mcp_path = safe_path(".mcp.json")
     if mcp_path.exists() and not mcp_path.is_file():
         raise ValueError("Unsafe path: .mcp.json")
-    mcp_profile = mcp_profile or previous.get("mcp_profile", DEFAULT)
-    if mcp_profile not in PROFILES:
-        raise ValueError("Unknown MCP profile in manifest")
     if profile == "full" and mcp_profile == "full":
         legacy_servers = mcp_config(root)["mcpServers"]
         mcp_report, new_mcp = plan_mcp(target, legacy_servers, home, runtime_scan, runner, which)
