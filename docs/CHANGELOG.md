@@ -149,3 +149,10 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - Los proyectos instalados reciben la plantilla local de Codex. El lanzador
   independiente aplica workspace-write, approval never y red de herramientas
   desactivada. `doctor --codex-only` comprueba prerrequisitos locales.
+
+
+## Fase 12.3
+
+- Documentados benchmarks reales de eficiencia con Codex y Claude.
+- Registradas diferencias de cache, contexto, consumo y limitaciones.
+- Sin cambios funcionales.

@@ -364,3 +364,8 @@ el ledger y revertir los cambios versionados con la compuerta cerrada.
 - `tests/test_hooks_manager.py` cubre ambas condiciones del ledger, resultados repetibles y detección de cambios en soporte, registro y política local.
 - Pasaron 45 pruebas focalizadas, la regresión aislada con el fixture final, las 190 pruebas de la suite, `validate`, `report check` y `git diff --check`. Las comprobaciones externas y de ECC se omitieron porque los submódulos no están inicializados.
 - La evidencia y limitaciones quedan en `docs/reports/PHASE_12_2_REPORT.md`. Entrega para revisión local con `REAL_LAUNCH_APPROVED = False`.
+
+
+## 2026-12-01 - Fase 12.3
+
+Piloto de eficiencia completado con cinco inferencias Codex y dos Claude Haiku. Todas las respuestas evaluadas fueron correctas. Se conservaron las evidencias locales. Sin cambios funcionales ni activacion de integraciones. Revision de seguridad pendiente.

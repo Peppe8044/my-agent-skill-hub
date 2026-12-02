@@ -233,3 +233,14 @@ Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y contr
   de delegacion en Windows. Los fallos no se reprodujeron.
 - `report check` y `git diff --check` pasaron. Las rutas nuevas tambien
   pasaron la revision de whitespace con `git diff --no-index --check`.
+
+
+## Fase 12.3 - Eficiencia experimental
+
+- Codex: reduccion agregada de tokens totales de 6.36%.
+- Claude: reduccion total de 15.86%.
+- Claude: incremento ponderado de 17.78%.
+- Sobrecarga estimada de instrucciones en Codex: reduccion de 42.32%.
+- Calidad sintetica: 7/7 respuestas correctas.
+- Objetivo de reduccion total del 30%: no alcanzado.
+- Seguridad integral y ahorro de cuota: pendientes de validacion.

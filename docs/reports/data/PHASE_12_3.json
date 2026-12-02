@@ -1,0 +1,202 @@
+{
+    "phase":  "12.3",
+    "title":  "Validacion experimental de eficiencia",
+    "brief_latest":  true,
+    "objective":  "Medir la reduccion real de instrucciones con Codex y Claude mediante tareas sinteticas controladas.",
+    "executive_summary":  [
+                              "Codex: reduccion agregada A/B de tokens totales de 6.36%.",
+                              "Claude Haiku: reduccion de entrada de 17.64% y de tokens totales de 15.86%.",
+                              "Claude: consumo ponderado aumento 17.78% debido a diferencias de cache y salida.",
+                              "Siete inferencias completadas con respuestas correctas.",
+                              "El ahorro de cuota semanal y la eficiencia integral del Hub siguen sin demostrarse.",
+                              "Revision independiente de seguridad pendiente. REAL_LAUNCH_APPROVED permanece False."
+                          ],
+    "initial_state":  [
+                          "Referencia A: dc0b5a613514d25216770b0a23432198157a1336.",
+                          "Referencia B: 517ee6c44fc5f3e43877ec65aeda675c37f95260.",
+                          "PR 12 abierto con CI aprobado en la candidata evaluada."
+                      ],
+    "final_state":  [
+                        "Pruebas sinteticas A/B completadas en ambos clientes.",
+                        "Repositorio Hub intacto durante los benchmarks.",
+                        "Sin activacion de integraciones experimentales.",
+                        "Sin aprobacion de despliegue definitivo."
+                    ],
+    "components":  [
+                       "Comparacion estatica de instrucciones.",
+                       "Benchmark Codex P1 A/B.",
+                       "Benchmark Codex P2 B/A y control C.",
+                       "Benchmark Claude Haiku B/A en safe-mode.",
+                       "Documentacion consolidada sin cambios funcionales."
+                   ],
+    "files":  {
+                  "created":  [
+                                  "docs/reports/data/PHASE_12_3.json",
+                                  "docs/reports/PHASE_12_3_REPORT.md"
+                              ],
+                  "modified":  [
+                                   "docs/reports/LATEST_REPORT.md",
+                                   "docs/WORK_LOG.md",
+                                   "docs/QUALITY_REPORT.md",
+                                   "docs/CHANGELOG.md"
+                               ]
+              },
+    "versions":  [
+                     "Python 3.13.15.",
+                     "Codex CLI 0.172.0; modelo gpt-5.6-luna; esfuerzo low.",
+                     "Claude Code 2.1.332; modelo observado claude-haiku-5-5.",
+                     "Windows PowerShell 5.1."
+                 ],
+    "commands":  [
+                     {
+                         "result":  "Comparacion de AGENTS.md, CLAUDE.md y MODEL_POLICY.json.",
+                         "cmd":  "git cat-file -s"
+                     },
+                     {
+                         "result":  "Cinco inferencias completadas con tareas sinteticas y configuracion solicitada read-only.",
+                         "cmd":  "codex exec"
+                     },
+                     {
+                         "result":  "Dos inferencias completadas, un turno por ejecucion.",
+                         "cmd":  "claude --print --safe-mode --model haiku"
+                     }
+                 ],
+    "tests":  [
+                  {
+                      "status":  "passed",
+                      "evidence":  "9417 a 5605 bytes; reduccion 40.48%.",
+                      "name":  "P0: comparacion estatica"
+                  },
+                  {
+                      "status":  "passed",
+                      "evidence":  "A 10337 tokens; B 9677; ambas respuestas correctas.",
+                      "name":  "P1: Codex clamp"
+                  },
+                  {
+                      "status":  "passed",
+                      "evidence":  "A 10378 tokens; B 9721; cache de entrada 7680 en ambas variantes.",
+                      "name":  "P2: Codex validacion de puerto"
+                  },
+                  {
+                      "status":  "passed",
+                      "evidence":  "8742 tokens de entrada y 22 de salida.",
+                      "name":  "P4: Codex control"
+                  },
+                  {
+                      "status":  "passed",
+                      "evidence":  "A 5947 tokens; B 5004; ambas respuestas correctas.",
+                      "name":  "Claude Haiku A/B"
+                  },
+                  {
+                      "status":  "pending",
+                      "evidence":  "Agentes, skills y hooks no ejercitados por estas pruebas.",
+                      "name":  "Eficiencia integral del Hub"
+                  },
+                  {
+                      "status":  "not-measured",
+                      "evidence":  "Sin equivalencia verificada entre tokens y cuota.",
+                      "name":  "Ahorro de cuota semanal"
+                  }
+              ],
+    "evidence":  [
+                     "AGENTS.md: 7327 a 4652 bytes; reduccion 36.51%.",
+                     "CLAUDE.md: 1451 a 281 bytes; reduccion 80.63%.",
+                     "MODEL_POLICY.json: 639 a 672 bytes.",
+                     "Codex P1 A: input 10324; cache 0; output 13; total 10337; 3.93 s.",
+                     "Codex P1 B: input 9641; cache 7680; output 36; total 9677; 4.84 s.",
+                     "Codex P2 A: input 10356; cache 7680; output 22; total 10378; 3.80 s.",
+                     "Codex P2 B: input 9673; cache 7680; output 48; total 9721; 4.44 s.",
+                     "Codex control: input 8742; cache 0; output 22; total 8764; 4.00 s.",
+                     "Sobrecarga estimada AGENTS.md: 1614 a 931 tokens; reduccion 42.32%.",
+                     "Ambas comparaciones Codex redujeron exactamente 683 tokens de entrada.",
+                     "Claude A: input 2; cache write 3477; cache read 2438; output 30; total 5947; ponderado 3752.8; 2.43 s.",
+                     "Claude B: input 2; cache write 4222; cache read 649; output 131; total 5004; ponderado 4419.9; 2.88 s.",
+                     "Claude B incluye 101 tokens de razonamiento dentro de la salida.",
+                     "Claude A/B: total 10951; ponderado 8172.7.",
+                     "Costo estimado Claude A/B: USD 0.00165157; no constituye cobro confirmado.",
+                     "Evidencias originales conservadas localmente en benchmarks."
+                 ],
+    "risks":  [
+                  "Muestra pequena: no permite generalizacion estadistica.",
+                  "Orden de ejecucion y estado de cache pueden favorecer una variante.",
+                  "El objetivo de reducir 30% de tokens totales no se alcanzo.",
+                  "Las instrucciones se evaluaron dentro del prompt, no mediante el launcher completo.",
+                  "No se verifico de forma independiente el aislamiento efectivo completo.",
+                  "No se demostro ahorro de cuota ni reduccion general de costos.",
+                  "Revision independiente de seguridad pendiente."
+              ],
+    "decisions":  [
+                      {
+                          "decision":  "Conservar instrucciones optimizadas.",
+                          "why":  "Reduccion de contexto observada en ambos clientes."
+                      },
+                      {
+                          "decision":  "Proponer core/minimal como configuracion inicial.",
+                          "why":  "Reducir integraciones y contexto innecesario. Pendiente de implementar como valor predeterminado."
+                      },
+                      {
+                          "decision":  "Suspender nuevas inferencias del piloto.",
+                          "why":  "Preservar cuota y evitar pruebas redundantes."
+                      }
+                  ],
+    "tokens":  [
+                   {
+                       "agent":  "Codex independiente",
+                       "source":  "Cinco resultados turn.completed.",
+                       "tokens":  48877,
+                       "model":  "gpt-5.6-luna",
+                       "duration_s":  21.01
+                   },
+                   {
+                       "agent":  "Claude independiente",
+                       "source":  "Dos resultados modelUsage.",
+                       "tokens":  10951,
+                       "model":  "claude-haiku-5-5",
+                       "duration_s":  5.31
+                   }
+               ],
+    "duration":  "Duracion total de las inferencias exitosas: 26.32 segundos. Duracion completa de la fase no medida.",
+    "problems":  [
+                     {
+                         "solution":  "Seleccionar modelo visible en catalogo local y confirmar ejecucion. Consumo del fallo no confirmado.",
+                         "problem":  "Modelo Codex inicial no compatible."
+                     },
+                     {
+                         "solution":  "Conservar resultado A y ejecutar solo B.",
+                         "problem":  "Umbral posterior de consumo alcanzo 10337 tokens en P1-A."
+                     },
+                     {
+                         "solution":  "Usar safe-mode. Intento fallido reporto cero tokens.",
+                         "problem":  "Claude bare no reconocio autenticacion."
+                     },
+                     {
+                         "solution":  "Registrar diferencia de cache y salida sin atribuir causalidad definitiva.",
+                         "problem":  "Consumo ponderado Claude aumento 17.78%."
+                     }
+                 ],
+    "pending":  [
+                    "Revision formal independiente de seguridad.",
+                    "Establecer core/minimal como valor predeterminado.",
+                    "Validacion integral de agentes, skills y hooks.",
+                    "Validacion de lanzamiento real de ambos clientes.",
+                    "Instalacion definitiva en indie-game-studio."
+                ],
+    "authorizations":  [
+                           "Publicacion de resultados tecnicos agregados.",
+                           "No publicar credenciales, datos laborales, sesiones ni logs completos.",
+                           "Merge y activacion de integraciones fuera del alcance."
+                       ],
+    "github":  {
+                   "commits":  [
+                                   "dc0b5a613514d25216770b0a23432198157a1336 (A)",
+                                   "517ee6c44fc5f3e43877ec65aeda675c37f95260 (B)"
+                               ],
+                   "links":  [
+                                 "https://github.com/Peppe8044/my-agent-skill-hub/pull/12"
+                             ],
+                   "prs":  [
+                               "PR 12"
+                           ]
+               },
+    "next_phase":  "Revision independiente de seguridad. No repetir benchmarks sinteticos sin una nueva hipotesis. Mantener delegacion automatica deshabilitada."
+}
