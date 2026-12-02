@@ -115,6 +115,25 @@ class SettingsTests(unittest.TestCase):
         narrow["hooks"]["PreToolUse"][0]["matcher"] = "Agent"
         self.assertTrue(mp.validate_settings(narrow))
 
+    def test_exact_hook_type_command_and_coverage(self):
+        command = mp.GUARD_ENTRY["hooks"][0]["command"]
+        def settings(command=command, kind="command", matcher="Agent|Task", event="PreToolUse"):
+            return {**GOOD_SETTINGS, "hooks": {event: [
+                {"matcher": matcher, "hooks": [{"type": kind, "command": command}]}
+            ]}}
+        self.assertTrue(mp.has_model_guard(settings()))
+        split = settings(matcher="Agent")
+        split["hooks"]["PreToolUse"] += settings(matcher="Task")["hooks"]["PreToolUse"]
+        self.assertTrue(mp.has_model_guard(split))
+        for invalid in (settings(command="echo " + command),
+                        settings(command=command + " && exit 0"),
+                        settings(kind="prompt"), settings(event="PostToolUse"),
+                        settings(matcher=".*"), settings(matcher="Agent"),
+                        settings(matcher="Agent|Task|Write")):
+            self.assertFalse(mp.has_model_guard(invalid))
+            self.assertTrue(mp.validate_settings(invalid))
+        self.assertTrue(mp.validate_settings({**settings(), "disableAllHooks": True}))
+
     def test_missing_hook_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertTrue(any("Missing hook file" in e for e in mp.validate_settings(GOOD_SETTINGS, tmp)))

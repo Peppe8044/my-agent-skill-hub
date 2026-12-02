@@ -70,7 +70,7 @@ def find_godot(environ, which, steam=steam_godot_candidates):
 
 
 def doctor(root, validate_fn, runner=None, environ=None, which=None, http_get=None,
-           platform=None, godot_finder=None):
+           platform=None, godot_finder=None, *, codex_only=False):
     runner = runner or default_runner
     environ = os.environ if environ is None else environ
     which = which or shutil.which
@@ -96,6 +96,17 @@ def doctor(root, validate_fn, runner=None, environ=None, which=None, http_get=No
         + (" (" + "; ".join(notes) + ")" if notes else ""))
     v = sys.version_info
     add("python", "OK" if v >= (3, 10) else "FAIL", f"{v.major}.{v.minor}.{v.micro}")
+    if codex_only:
+        executable = which("codex")
+        add("codex", "OK" if executable else "WARN",
+            "CLI available on PATH" if executable else "CLI not found on PATH")
+        template = (Path(root) / "templates/codex/config.toml").is_file()
+        add("codex-template", "OK" if template else "FAIL",
+            "project template present" if template else "project template missing")
+        problems = mp.check_runtime_env(environ)
+        add("model-env", "FAIL" if problems else "OK",
+            "; ".join(problems) if problems else "no overriding model variables")
+        return checks
     r = run(["git", "--version"])
     add("git", "OK" if r and r.returncode == 0 else "FAIL", (r.stdout.strip() if r and r.returncode == 0 else "git not available"))
     r = run(["git", "-C", str(root), "submodule", "status"], 30)

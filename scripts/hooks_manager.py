@@ -11,6 +11,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+try:
+    from . import model_policy as mp
+except ImportError:
+    import model_policy as mp
+
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_REL = "registry/HOOK_REGISTRY.json"
 REPORT_REL = "docs/HOOK_SECURITY_REPORT.md"
@@ -19,6 +24,9 @@ STATE_REL = ".agent-hub/hooks.json"
 ECC_DEST = ".claude/hooks/ecc/"
 MANAGED_MARK = "/.claude/hooks/"
 MODEL_GUARD = "own:model-guard"
+USAGE_TRACKER = "own:usage-tracker"
+USAGE_EVENTS = ("Stop", "SubagentStop")
+USAGE_PATH = ".claude/hooks/usage_tracker.py"
 SCRIPT_RE = re.compile(r"scripts/hooks/[\w./-]+\.js")
 REQUIRE_RE = re.compile(r"""require\(\s*['"](\.{1,2}/[^'"]+)['"]\s*\)""")
 
@@ -103,12 +111,14 @@ def build_registry(hub_root=ROOT):
     hooks = []
     for d in decisions["own"]:
         path = hub_root / d["script"]
+        paths = [d["script"], *d.get("support_files", [])]
         entry = {
             "id": d["id"], "source": "own", "status": "approved", "mandatory": bool(d.get("mandatory")),
             "default_enabled": bool(d.get("default_enabled")), "runtime": d["runtime"],
             "events": d["events"],
-            "files": [{"path": d["script"], "sha256": _sha(path.read_bytes()) if path.is_file() else None}],
-            "install_paths": [d["script"]], "command": _own_command(d["script"]),
+            "files": [{"path": rel, "sha256": _sha((hub_root / rel).read_bytes())
+                       if (hub_root / rel).is_file() else None} for rel in paths],
+            "install_paths": paths, "command": _own_command(d["script"]),
             "dependencies": [d["runtime"]], "risk": d.get("risk", "low"), "areas": d.get("areas", []),
             "reason": d.get("notes", ""),
         }
@@ -268,12 +278,6 @@ def read_state(target):
         return []
 
 
-def write_state(target, disabled):
-    p = Path(target) / STATE_REL
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"disabled": sorted(set(disabled))}, indent=2) + "\n", encoding="utf-8")
-
-
 def _settings_commands(settings):
     out = []
     hooks = settings.get("hooks") if isinstance(settings, dict) else None
@@ -294,7 +298,7 @@ def _read_settings(path):
 
 
 def _script_name(h):
-    return Path(h["install_paths"][-1] if h["source"] == "own" else h["install_paths"][0]).name if h["install_paths"] else None
+    return Path(h["install_paths"][0]).name if h["install_paths"] else None
 
 
 def ecc_hook_files(hub_root, hook, registry_commit=None):
@@ -344,11 +348,11 @@ def plan_hooks(hub_root, target, profile, prev_files, home):
             report["disabled"].append(h["id"])
             continue
         if h["source"] == "own":
-            f = hub_root / h["files"][0]["path"]
-            if not f.is_file():
+            paths = [hub_root / entry["path"] for entry in h["files"]]
+            if any(not path.is_file() for path in paths):
                 report["skipped"][h["id"]] = "hub file not present"
                 continue
-            files = {h["install_paths"][0]: f.read_bytes()}
+            files = {dest: path.read_bytes() for dest, path in zip(h["install_paths"], paths)}
         else:
             files, reason = ecc_hook_files(hub_root, h)
             if reason:
@@ -387,6 +391,24 @@ def plan_hooks(hub_root, target, profile, prev_files, home):
     return result
 
 
+def usage_tracker_events(settings):
+    """Find exact synchronous tracker registrations without invoking them."""
+    expected = {"type": "command", "command": _own_command(USAGE_PATH)}
+    hooks = settings.get("hooks")
+    if not isinstance(hooks, dict):
+        return set()
+    covered = set()
+    for event in USAGE_EVENTS:
+        groups = hooks.get(event)
+        if not isinstance(groups, list):
+            continue
+        for group in groups:
+            if (isinstance(group, dict) and set(group) == {"hooks"}
+                    and isinstance(group["hooks"], list) and expected in group["hooks"]):
+                covered.add(event)
+    return covered
+
+
 def apply_settings(settings, register, remove_commands):
     """Mutate settings: drop hub-managed entries in remove_commands, add missing registrations."""
     hooks = settings.setdefault("hooks", {})
@@ -415,7 +437,16 @@ def apply_settings(settings, register, remove_commands):
                for x in g["hooks"] if isinstance(x, dict)}
     for h in register:
         for ev in h["events"]:
-            if (ev["event"], h["command"]) in present:
+            if h["id"] == MODEL_GUARD:
+                covered, incompatible = mp.guard_configuration(settings)
+                if incompatible:
+                    raise ValueError("Incompatible model_guard registration")
+                if covered:
+                    continue
+            elif h["id"] == USAGE_TRACKER:
+                if ev["event"] in usage_tracker_events(settings):
+                    continue
+            elif (ev["event"], h["command"]) in present:
                 continue
             group = {"hooks": [{"type": "command", "command": h["command"]}]}
             if ev.get("matcher"):
@@ -452,13 +483,16 @@ def finalize_settings(existing_bytes, new_bytes, plan):
 def _status_rows(hub_root, target):
     registry = load_registry(hub_root)
     disabled = set(read_state(target))
-    cmds = set(_settings_commands(_read_settings(Path(target) / ".claude/settings.json")))
+    settings = _read_settings(Path(target) / ".claude/settings.json")
+    cmds = set(_settings_commands(settings))
     rows = []
     for h in registry["hooks"]:
         if h["status"] != "approved":
             continue
         rows.append({"id": h["id"], "mandatory": h["mandatory"], "runtime": h["runtime"],
-                     "registered": h["command"] in cmds, "disabled": h["id"] in disabled,
+                     "registered": (mp.has_model_guard(settings) if h["id"] == MODEL_GUARD
+                                    else usage_tracker_events(settings) == set(USAGE_EVENTS)
+                                    if h["id"] == USAGE_TRACKER else h["command"] in cmds), "disabled": h["id"] in disabled,
                      "installed": all((Path(target) / p).is_file() for p in h["install_paths"])})
     return rows
 
@@ -471,102 +505,127 @@ def set_enabled(hub_root, target, hook_id, enable):
         raise ValueError(f"Unknown or unapproved hook: {hook_id}")
     if not enable and (hook["mandatory"] or hook_id == MODEL_GUARD):
         raise ValueError(f"{hook_id} is mandatory and cannot be disabled")
+    # Local import keeps the installer and hook registry usable as standalone modules.
+    try:
+        from .project_install import apply_file_changes, checked_path, require_consistent
+    except ImportError:
+        from project_install import apply_file_changes, checked_path, require_consistent
+
+    target = target.resolve()
+    require_consistent(target)
+    checked_path(target, STATE_REL)
+    settings_path = checked_path(target, ".claude/settings.json")
     disabled = set(read_state(target))
-    settings_path = target / ".claude/settings.json"
     settings = _read_settings(settings_path)
+    changes = {}
     if enable:
         if hook["source"] == "own":
-            src = hub_root / hook["files"][0]["path"]
-            if not src.is_file():
-                raise ValueError("hub file not present: " + hook["files"][0]["path"])
-            files = {hook["install_paths"][0]: src.read_bytes()}
+            changes.update({dest: (hub_root / entry["path"]).read_bytes()
+                            for dest, entry in zip(hook["install_paths"], hook["files"])})
         else:
             files, reason = ecc_hook_files(hub_root, hook)
             if reason:
                 raise ValueError(reason)
-        for rel, data in files.items():
-            p = target / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(data)
+            changes.update(files)
         disabled.discard(hook_id)
         apply_settings(settings, [hook], set())
     else:
         disabled.add(hook_id)
         apply_settings(settings, [], {hook["command"]})
-    new_bytes = (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    backup_id = _backup_toggle(target, settings_path, new_bytes)
-    settings_path.parent.mkdir(parents=True, exist_ok=True)
-    settings_path.write_bytes(new_bytes)
-    write_state(target, disabled)
+    changes[".claude/settings.json"] = (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    changes[STATE_REL] = (json.dumps({"disabled": sorted(disabled)}, indent=2) + "\n").encode("utf-8")
+    backup_id = apply_file_changes(target, changes, backup=settings_path.is_file())
     return {"id": hook_id, "enabled": enable, "backup": backup_id}
 
 
-def _backup_toggle(target, settings_path, new_bytes):
-    """Back up settings and hook state in the installer's format so `hub.py rollback` undoes a toggle."""
-    import time
-    if not settings_path.is_file():
-        return None
-    base_dir = target / ".agent-hub/backups"
-    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    backup_id, n = stamp, 1
-    while (base_dir / backup_id).exists():
-        backup_id, n = f"{stamp}-{n}", n + 1
-    folder = base_dir / backup_id
-    folder.mkdir(parents=True)
-    (folder / "settings.json").write_bytes(settings_path.read_bytes())
-    state = target / STATE_REL
-    if state.is_file():
-        (folder / "hooks_state.json").write_bytes(state.read_bytes())
-    manifest = target / ".agent-hub/manifest.json"
-    if manifest.is_file():
-        (folder / "manifest.json").write_bytes(manifest.read_bytes())
-    meta = {"restored": [], "created": [], "settings_after": hashlib.sha256(new_bytes).hexdigest(),
-            "reason": "hooks toggle"}
-    (folder / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
-    return backup_id
-
-
-def _run_hook(hook, target, payload, project_dir=None):
-    script = Path(target) / hook["install_paths"][-1 if hook["source"] == "own" else 0]
+def _run_hook(hook, project, payload):
+    script = project / hook["install_paths"][0]
     exe = sys.executable if hook["runtime"] == "python" else "node"
     import os
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project_dir or target))
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project))
     r = subprocess.run([exe, str(script)], input=json.dumps(payload), capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", env=env, timeout=30)
+                       encoding="utf-8", errors="replace", cwd=project, env=env, timeout=30)
     return r.returncode
+
+
+def _copy_model_inputs(target, project):
+    policy = _json(target / "MODEL_POLICY.json")
+    paths = ["MODEL_POLICY.json", ".claude/agents/researcher.md"]
+    skills = policy.get("mandatory_agent_skills")
+    for name in ["token-budget", *(skills if isinstance(skills, list) else [])]:
+        if isinstance(name, str) and re.fullmatch(r"[\w-]+", name):
+            rel = f".claude/skills/{name}/SKILL.md"
+            if (target / rel).is_file():
+                paths.append(rel)
+    for rel in paths:
+        dest = project / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(target / rel, dest)
 
 
 def verify(hub_root, target, which=shutil.which):
     hub_root, target = Path(hub_root), Path(target)
     registry = load_registry(hub_root)
-    cmds = set(_settings_commands(_read_settings(target / ".claude/settings.json")))
+    settings = _read_settings(target / ".claude/settings.json")
+    registrations = {
+        (event, group.get("matcher", ""), hook.get("command"))
+        for event, groups in (settings.get("hooks") or {}).items()
+        if isinstance(groups, list)
+        for group in groups if isinstance(group, dict) and isinstance(group.get("hooks"), list)
+        for hook in group["hooks"] if isinstance(hook, dict) and hook.get("type") == "command"
+    } if isinstance(settings.get("hooks"), dict) else set()
+    cmds = _settings_commands(settings)
     disabled = set(read_state(target))
     results = {}
-    tmp = tempfile.mkdtemp(prefix="hookverify-")
-    try:
-        eslint = Path(tmp) / ".eslintrc.json"
+    with tempfile.TemporaryDirectory(prefix="hookverify-") as tmp:
+        project = Path(tmp).resolve()
+        eslint = project / ".eslintrc.json"
         eslint.write_text("{}\n", encoding="utf-8")
-        tproj = str(target)
         # Empty session transcript: measurable (0 executor tokens), so the budget check can pass.
-        transcript = Path(tmp) / "hooks-verify.jsonl"
+        transcript = project / "hooks-verify.jsonl"
         transcript.write_text("{}\n", encoding="utf-8")
         cases = {
             "own:model-guard": ({"tool_name": "Agent", "session_id": "hooks-verify", "transcript_path": str(transcript),
-                                 "tool_input": {"subagent_type": "researcher", "model": "haiku"}},
+                                 "tool_input": {"subagent_type": "researcher"}},
                                 {"tool_name": "Agent", "tool_input": {"subagent_type": "scout", "model": "opus"}}),
             "own:command-guard": ({"tool_name": "Bash", "tool_input": {"command": "echo hello"}},
                                   {"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}}),
-            "own:file-guard": ({"tool_name": "Write", "tool_input": {"file_path": str(target / "notes.txt"), "content": "hello"}},
-                               {"tool_name": "Write", "tool_input": {"file_path": str(target / ".claude/hooks/model_guard.py"),
+            "own:file-guard": ({"tool_name": "Write", "tool_input": {"file_path": str(project / "notes.txt"), "content": "hello"}},
+                               {"tool_name": "Write", "tool_input": {"file_path": str(project / ".claude/hooks/model_guard.py"),
                                                                      "content": "x = 1\n"}}),
-            "own:usage-tracker": ({"hook_event_name": "Stop", "transcript_path": str(Path(tmp) / "missing.jsonl")}, None),
-            "pre:config-protection": ({"tool_name": "Edit", "tool_input": {"file_path": str(Path(tmp) / "main.py"),
+            "own:usage-tracker": ({"hook_event_name": "Stop", "transcript_path": str(project / "missing.jsonl")}, None),
+            "pre:config-protection": ({"tool_name": "Edit", "tool_input": {"file_path": str(project / "main.py"),
                                                                            "old_string": "a", "new_string": "b"}},
                                       {"tool_name": "Edit", "tool_input": {"file_path": str(eslint),
                                                                            "old_string": "{}", "new_string": "{\"rules\":{}}"}}),
         }
         for h in registry["hooks"]:
-            if h["status"] != "approved" or h["command"] not in cmds or h["id"] in disabled:
+            if h["status"] != "approved" or (
+                not h["mandatory"] and (h["command"] not in cmds or h["id"] in disabled)
+            ):
+                continue
+            if h["id"] == MODEL_GUARD:
+                registered = mp.has_model_guard(settings)
+            elif h["id"] == USAGE_TRACKER:
+                registered = usage_tracker_events(settings) == set(USAGE_EVENTS)
+            else:
+                registered = all((ev["event"], ev.get("matcher", ""), h["command"]) in registrations
+                                 for ev in h["events"])
+            if not registered:
+                results[h["id"]] = {"status": "fail", "detail": "hook registration missing or incorrect in target"}
+                continue
+            files = {}
+            for rel, entry in zip(h["install_paths"], h["files"]):
+                try:
+                    data = (target / rel).read_bytes()
+                except OSError:
+                    results[h["id"]] = {"status": "fail", "detail": f"cannot read installed file {rel}"}
+                    break
+                if _sha(data) != entry["sha256"]:
+                    results[h["id"]] = {"status": "fail", "detail": f"sha256 mismatch for {rel}"}
+                    break
+                files[rel] = data
+            if h["id"] in results:
                 continue
             if h["runtime"] == "node" and which("node") is None:
                 results[h["id"]] = {"status": "skipped: node not found"}
@@ -574,21 +633,21 @@ def verify(hub_root, target, which=shutil.which):
             if h["id"] not in cases:
                 results[h["id"]] = {"status": "skipped: no synthetic payload defined"}
                 continue
-            script = target / h["install_paths"][-1 if h["source"] == "own" else 0]
-            if not script.is_file():
-                results[h["id"]] = {"status": "fail", "detail": "script missing in target"}
-                continue
             benign, deny = cases[h["id"]]
             try:
-                ok_code = _run_hook(h, target, benign, tproj)
-                deny_code = _run_hook(h, target, deny, tproj) if deny else None
-            except (OSError, subprocess.SubprocessError) as exc:
+                for rel, data in files.items():
+                    path = project / rel
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(data)
+                if h["id"] == MODEL_GUARD:
+                    _copy_model_inputs(target, project)
+                ok_code = _run_hook(h, project, benign)
+                deny_code = _run_hook(h, project, deny) if deny else None
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
                 results[h["id"]] = {"status": "fail", "detail": str(exc)}
                 continue
             passed = ok_code == 0 and (deny is None or deny_code == 2)
             results[h["id"]] = {"status": "pass" if passed else "fail", "benign_exit": ok_code, "deny_exit": deny_code}
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     return {"ok": all(r["status"] == "pass" or r["status"].startswith("skipped") for r in results.values()),
             "results": results}
 

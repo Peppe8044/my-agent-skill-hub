@@ -8,18 +8,24 @@ import urllib.request
 from pathlib import Path
 
 try:
-    from .project_install import install, digest, lp
+    from .mcp_profiles import DEFAULT, codex_flags, launch_claude, selected_servers
+    from .project_install import (install, digest, checked_path, hub_revision, read_managed_manifest,
+                                  require_consistent, MANIFEST)
     from .integrations import status
     from . import model_policy as mp
+    from . import hooks_manager as hm
 except ImportError:
-    from project_install import install, digest, lp
+    from mcp_profiles import DEFAULT, codex_flags, launch_claude, selected_servers
+    from project_install import (install, digest, checked_path, hub_revision, read_managed_manifest,
+                                  require_consistent, MANIFEST)
     from integrations import status
     import model_policy as mp
+    import hooks_manager as hm
 
 INCOMING = ".agent-hub/incoming"
 
 def check_target_settings(target):
-    path=Path(target)/".claude/settings.json"
+    path=checked_path(Path(target), ".claude/settings.json")
     if not path.is_file():
         return ["Missing .claude/settings.json"]
     try:
@@ -29,23 +35,24 @@ def check_target_settings(target):
     return mp.validate_settings(settings,target)
 
 def pending_reconciliation(target):
-    base=Path(target)/INCOMING
+    base=checked_path(Path(target), INCOMING, directory=True)
     if not base.is_dir():
         return []
     return sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
 
 def verify_project(target):
     target=Path(target).resolve()
-    manifest=json.loads((target/".agent-hub/manifest.json").read_text(encoding="utf-8"))
+    require_consistent(target)
+    manifest=read_managed_manifest(target)
     errors=[]
-    merged=set(manifest.get("merged",[]))
+    merged={".mcp.json", ".claude/settings.json", "MODEL_POLICY.json"}
     for rel, expected in manifest["files"].items():
         if rel in merged:
             continue
-        p=target/rel
-        if not p.resolve().is_relative_to(target) or not lp(p).is_file() or digest(lp(p).read_bytes())!=expected:
+        p=checked_path(target, rel)
+        if not p.is_file() or digest(p.read_bytes())!=expected:
             errors.append("Missing or changed managed file: "+rel)
-    policy=target/"MODEL_POLICY.json"
+    policy=checked_path(target, "MODEL_POLICY.json")
     if policy.is_file():
         try:
             errors+=mp.validate_policy(json.loads(policy.read_text(encoding="utf-8")))
@@ -63,12 +70,12 @@ def probe_memory():
     except (OSError,ValueError):
         return {"state":"unreachable"}
 
-def bootstrap(root,target,fetch_external=True,*,runtime_scan=True,home=None,runner=None,which=None):
+def bootstrap(root,target,fetch_external=False,*,profile=None,probe_agent_memory=False,runtime_scan=False,home=None,runner=None,which=None,mcp_profile=None):
     root,target=Path(root).resolve(),Path(target).resolve()
-    result=install(root,target,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which)
+    result=install(root,target,profile,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
     errors=verify_project(target)
     report={"installation":result,"static_errors":errors,"environment":status(root,target),
-            "agentmemory":probe_memory(),
+            "agentmemory":probe_memory() if probe_agent_memory else {"state":"not requested"},
             "openviking":"provider, isolated server and retrieval test required",
             "ecc":"review project-local hooks and model routing before activation",
             "mcp":"configuration only; interactive authentication and tool calls required",
@@ -89,14 +96,13 @@ def bootstrap(root,target,fetch_external=True,*,runtime_scan=True,home=None,runn
     path.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     return report
 
-def update(root,target,fetch_external=False,*,runtime_scan=False,home=None,runner=None,which=None):
+def update(root,target,fetch_external=False,*,runtime_scan=False,home=None,runner=None,which=None,mcp_profile=None):
     """Safe update of an installed project: same profile, project values for tunable keys kept."""
     root,target=Path(root).resolve(),Path(target).resolve()
-    manifest=target/".agent-hub/manifest.json"
+    manifest=checked_path(target, MANIFEST)
     if not manifest.is_file():
         raise ValueError("Not an Agent Hub project (no .agent-hub/manifest.json); use install")
-    profile=json.loads(manifest.read_text(encoding="utf-8")).get("profile","full")
-    result=install(root,target,profile,fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which)
+    result=install(root,target,fetch_external=fetch_external,home=home,runtime_scan=runtime_scan,runner=runner,which=which,mcp_profile=mcp_profile)
     return {"installation":result,"static_errors":verify_project(target),
             "pending_reconciliation":pending_reconciliation(target)}
 def verify_hub(root):
@@ -107,28 +113,53 @@ def verify_hub(root):
         import hub
     return hub.validate(Path(root).resolve())
 
-def launch(target,environ=None,phase=None,root=None):
+def launch(target,environ=None,phase=None,root=None,*,client="claude",mcp_profile=None):
     environ=os.environ if environ is None else environ
     problems=mp.check_runtime_env(environ)
     target=Path(target).resolve()
     root=Path(__file__).resolve().parents[1] if root is None else Path(root).resolve()
-    if target!=root and (target/".agent-hub/manifest.json").is_file() and not problems:
-        # Every launch applies the current central rules (policy, hooks, agents, skills, budget).
-        report=update(root,target)
-        if report["installation"]["conflicts"]:
-            problems.append("update left changed managed files in .agent-hub/incoming: "
-                            +", ".join(report["installation"]["conflicts"]))
     problems+=check_target_settings(target)
     if problems:
         for problem in problems:
             print("PROBLEM:",problem)
         return 3
-    errors=verify_hub(target) if target==root else verify_project(target)
+    revision = hub_revision(root)
+    if revision["state"] != "clean":
+        raise ValueError("Launch requires a clean, verified central Hub checkout")
+    installed = {}
+    if target != root:
+        require_consistent(target)
+        installed = read_managed_manifest(target)
+        if installed.get("profile") not in ("core", "full"):
+            raise ValueError("Missing or unknown installation profile in manifest")
+        if installed.get("hub_revision") != revision:
+            raise ValueError("Missing or different installed Hub revision; run an explicit update")
+        if pending_reconciliation(target):
+            raise ValueError("Review managed file conflicts in .agent-hub/incoming before launch")
+        if installed["files"].get(mp.HOOK_REL) != digest((root / mp.HOOK_REL).read_bytes()):
+            raise ValueError("Installed model_guard differs from the central Hub")
+    settings = mp.load_json(checked_path(target, ".claude/settings.json"))
+    if hm.usage_tracker_events(settings) != set(hm.USAGE_EVENTS):
+        raise ValueError("Missing required usage_tracker registration on Stop or SubagentStop")
+    if target != root and installed["files"].get(hm.USAGE_PATH) != digest((root / hm.USAGE_PATH).read_bytes()):
+        raise ValueError("Installed usage_tracker differs from the central Hub")
+    errors = verify_hub(target) if target == root else verify_project(target)
     if errors:
         raise ValueError("; ".join(errors))
-    executable=shutil.which("claude")
+    desired = selected_servers(root, mcp_profile or installed.get("mcp_profile", DEFAULT))
+    executable = shutil.which(client)
+    if client == "codex" and os.name == "nt":
+        executable = shutil.which("codex.exe") or shutil.which("codex.cmd") or executable
     if not executable:
-        raise ValueError("Claude Code not on PATH")
+        raise ValueError(f"{client} not on PATH")
+    if client == "codex":
+        if phase:
+            raise ValueError("--phase is supported by the Claude launcher")
+        flags = codex_flags(executable, target, environ, desired)
+        return subprocess.call(
+            [executable, "--sandbox", "workspace-write", "-a", "never",
+             "-c", "sandbox_workspace_write.network_access=false", *flags],
+            cwd=target, env=environ)
     # Pass the orchestrator's declared effort explicitly: a user-level modelSettings effort
     # (observed: xhigh) otherwise wins over the agent frontmatter for the main session.
     orchestrator=target/".claude/agents/orchestrator.md"
@@ -142,4 +173,4 @@ def launch(target,environ=None,phase=None,root=None):
             print("PROBLEM: model_guard start-phase failed with exit code",code)
             return 4
         cmd.append(f"Fase {phase}: usa docs/reports/LATEST_REPORT.md como traspaso; no releas fases anteriores ni repitas auditorias.")
-    return subprocess.call(cmd,cwd=target)
+    return launch_claude(cmd, target, environ, desired)

@@ -7,8 +7,6 @@ skills:
   - token-budget
   - documentation-ledger
   - web-ui
-  - test-and-verify
-  - secure-development
 ---
 
 # frontend-engineer
@@ -19,11 +17,12 @@ Build accessible, testable user interfaces.
 ## Procedure
 Implement approved design and API contracts, loading and error states, form validation, accessibility and secure rendering. Avoid premature state libraries. Use component and user-flow tests proportional to risk. Preserve UX consistency and avoid extra dependencies.
 
+Claude Code preloads `token-budget`, `documentation-ledger`, `web-ui`. Load `test-and-verify`, `secure-development` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.
+
 ## Deliverables
 UI changes, tests and accessibility evidence.
 
 ## Required skills and run report
-Required skills: `token-budget`, `documentation-ledger`, `web-ui`, `test-and-verify`, `secure-development`. In Claude Code they are preloaded through the `skills` frontmatter field; in other runtimes load each one before starting. Apply their procedures and final gates; if one does not apply to the task, say why.
 
 Start the final report with this block (fill every line; never guess):
 ```

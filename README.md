@@ -55,7 +55,7 @@ Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/GOVERNANCE.md](docs/GOVE
 ## Hooks (gestor propio)
 
 - `registry/HOOK_REGISTRY.json` registra todos los hooks encontrados con procedencia (repo, commit fijado, sha256, licencia), dependencias, riesgo y estado (`approved`, `rejected`, `inventory-only`). Se regenera con `python scripts/hub.py hooks registry` (`--check` detecta desviaciones); las decisiones viven en `registry/hook_decisions.json` y la revisión en `docs/HOOK_SECURITY_REPORT.md`.
-- Aprobados e instalados por `bootstrap` (perfil `full`): `model_guard` (obligatorio, no se puede desactivar; también aplica el presupuesto de tokens de ejecutores), `command_guard` (comandos destructivos, ejecución remota, cambios globales y manipulación de guardas), `file_guard` (archivos de política/hooks y credenciales), `usage_tracker` (solo cifras de tokens por modelo y subagente en `.agent-hub/usage/`) y `config-protection` de ECC (revisado; requiere `node`). El perfil `core` instala solo `model_guard`.
+- Aprobados e instalados por `bootstrap` (perfil `full`): `model_guard` (obligatorio, no se puede desactivar; también aplica el presupuesto de tokens de ejecutores), `command_guard` (comandos destructivos, ejecución remota, cambios globales y manipulación de guardas), `file_guard` (archivos de política/hooks y credenciales), `usage_tracker` (solo cifras de tokens por modelo y subagente en `.agent-hub/usage/`) y `config-protection` de ECC (revisado; requiere `node`). El perfil `core` incluye `model_guard` y `usage_tracker`.
 - Por proyecto, sin cambios globales: `python scripts/hub.py hooks list|enable|disable|verify --target PATH`; los cambios crean copia de seguridad y se revierten con `python scripts/hub.py rollback --target PATH`. Nunca se duplican hooks y los hooks propios del proyecto se conservan.
 - Los hooks de memoria, sesión, telemetría o captura de conversaciones de ECC, Agent Memory y OpenViking quedan solo en el inventario (ver `docs/ECC_INTEGRATION_REPORT.md`).
 
@@ -65,16 +65,25 @@ Al terminar cada fase se genera `docs/reports/PHASE_NN_REPORT.md` (19 secciones,
 
 ## Instalación por proyecto
 
-`python scripts/hub.py install --target /ruta/proyecto` (perfil `full` por defecto) copia agentes, skills, `MODEL_POLICY.json` y el hook `model_guard`; fusiona `.claude/settings.json` conservando las claves y hooks del proyecto (añade `env.CLAUDE_CODE_SUBAGENT_MODEL: sonnet` si falta; un valor del proyecto fuera de sonnet/haiku es un conflicto de política); por defecto descarga los ocho submódulos y cataloga skills externas sin activarlas. `--no-fetch` usa el checkout actual. `new` instala automáticamente el contenido propio y cataloga los submódulos ya descargados, sin red.
+Las instalaciones nuevas con `install`, `new` y `bootstrap` usan el paquete `core` y el perfil MCP `minimal`. Incluyen los 30 agentes y 43 skills propios, la política de modelos y sus hooks de núcleo. Los proyectos Godot reciben también las herramientas locales de pixel art.
+
+```powershell
+python scripts/hub.py install --target PATH
+python scripts/hub.py new --name mi-juego --kind godot
+python scripts/hub.py bootstrap --target PATH
+python scripts/hub.py new --name mi-proyecto --kind godot --profile full
+python scripts/hub.py install --target PATH --profile full --fetch
+```
+
+`--profile full` usa las capacidades aprobadas disponibles en el checkout. En `install` y `bootstrap`, añade `--fetch` al seleccionar `full` si quieres descargar los submódulos fijados. `--no-fetch` sigue disponible. El perfil de sesión se elige por separado con `--mcp-profile`. La instalación fusiona `.claude/settings.json` conservando sus claves y hooks locales conforme a la política.
 
 - **Archivos del proyecto nunca se sobrescriben:** la versión del hub se deja en `.agent-hub/incoming/<ruta>`, se lista en `conflicts` y `bootstrap` informa `ready: false` hasta reconciliar. Los conflictos de política (settings con modelo no opus o variables prohibidas) detienen la instalación antes de escribir.
-- **Hooks:** el único hook que se instala es el propio `model_guard` del hub. El código upstream de `external/` (hooks, instaladores, MCP) nunca se activa ni se ejecuta.
-- **MCP:** se declaran los servidores HTTP de GitHub y ClickUp en `.mcp.json` del proyecto **solo si no existe uno equivalente** (mismo nombre normalizado o URL) en el `.mcp.json` del proyecto, en el ámbito usuario/local (`~/.claude.json`) o en la lista de runtime de `claude mcp list` (incluye conectores de claude.ai). Los duplicados omitidos se listan en el informe de instalación y los servidores existentes nunca se eliminan ni reescriben. `--no-runtime-mcp-scan` omite `claude mcp list`. Declarar un servidor no lo autentica: Claude Code pide aprobación antes de usar servidores MCP del proyecto y las credenciales siguen siendo locales.
+- **MCP:** el perfil de sesión predeterminado es `minimal`. Usa `--mcp-profile` para seleccionar integraciones en el launcher. Los perfiles y sus diferencias por cliente están en [INTEGRATION_BOOTSTRAP.md](docs/INTEGRATION_BOOTSTRAP.md).
 
-Iniciar con `claude --agent orchestrator --model opus` (o `python scripts/hub.py launch`). Ver ADR 0004.
+Inicia con `python scripts/hub.py launch --target PATH`. Agrega `--client codex` para Codex CLI.
 
 ### External integrations
-Default full installation declares GitHub and ClickUp project MCP servers (only when no equivalent exists in project, user/local or runtime scope) and copies reviewed external skills from the central approval registry. Run `python scripts/hub.py integrations --target PATH` to inspect prerequisites. See docs/INTEGRATION_BOOTSTRAP.md for services requiring local setup and real verification.
+The full installation bundle copies reviewed external skills. MCP session profiles are configured independently.
 
 ### One-command bootstrap
-`python scripts/hub.py bootstrap --target PATH` installs project-local files, verifies their hashes and model declarations, checks prerequisites and probes the local Agent Memory health endpoint. It writes `.agent-hub/bootstrap-report.json`. `python scripts/hub.py launch --target PATH` verifies managed files, refuses to start if forbidden model environment variables are set (`CLAUDE_CODE_SUBAGENT_MODEL` other than sonnet/haiku, `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) and starts Claude Code with Opus and `--effort` from the orchestrator definition (`high`), because a user-level `effortLevel` would otherwise win. External runtime setup and credentials remain local prerequisites; see docs/LOCAL_COMPLETION.md.
+`python scripts/hub.py bootstrap --target PATH` installs project-local files, verifies their hashes and model declarations, and checks local prerequisites. The Agent Memory health probe runs only with `--probe-memory`. It writes `.agent-hub/bootstrap-report.json`. `python scripts/hub.py launch --target PATH` verifies managed files, refuses to start if forbidden model environment variables are set (`CLAUDE_CODE_SUBAGENT_MODEL` other than sonnet/haiku, `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) and starts Claude Code with Opus and `--effort` from the orchestrator definition (`high`), because a user-level `effortLevel` would otherwise win. External runtime setup and credentials remain local prerequisites; see docs/LOCAL_COMPLETION.md.

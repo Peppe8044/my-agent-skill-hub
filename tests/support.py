@@ -1,5 +1,6 @@
 """Shared test helpers: never touch the real home dir or the real claude CLI."""
 import tempfile
+from functools import wraps
 from unittest.mock import patch
 
 
@@ -28,3 +29,14 @@ class Isolated:
             patcher = patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+
+TEST_REVISION = {"commit": "a" * 40, "state": "clean"}
+
+
+def clean_hub(method):
+    @wraps(method)
+    def wrapped(*args, **kwargs):
+        with patch("scripts.bootstrap.hub_revision", return_value=TEST_REVISION), \
+                patch("scripts.project_install.hub_revision", return_value=TEST_REVISION):
+            return method(*args, **kwargs)
+    return wrapped

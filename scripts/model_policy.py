@@ -9,12 +9,14 @@ POLICY_KEYS = {
     "max_parallel_agents": int, "max_retries": int,
     "executor_efforts": list, "default_executor_effort": str,
     "executor_budget_per_phase": int, "executor_budget_per_session": int,
-    "executor_budget_reserve_per_active": int, "budget_weights": dict,
+    "codex_budget_per_phase": int,
+    "executor_budget_per_agent": int, "executor_budget_reserve_per_active": int, "budget_weights": dict,
     "mandatory_agent_skills": list,
 }
 TUNABLE_KEYS = (  # a project may keep its own values for these on update; the rest is central
     "default_parallel_agents", "default_executor_effort", "executor_budget_per_phase",
-    "executor_budget_per_session", "executor_budget_reserve_per_active", "budget_weights",
+    "codex_budget_per_phase",
+    "executor_budget_per_session", "executor_budget_per_agent", "executor_budget_reserve_per_active", "budget_weights",
 )
 EFFORTS = ("low", "medium", "high")
 ORCHESTRATOR_EFFORTS = ("high", "medium")
@@ -100,9 +102,11 @@ def validate_policy(policy):
         errors.append("MODEL_POLICY.json default_executor_effort must be one of executor_efforts")
     if not 0 <= policy["max_retries"] <= 1:
         errors.append("MODEL_POLICY.json max_retries must be between 0 and 1")
-    for key in ("executor_budget_per_phase", "executor_budget_per_session"):
+    for key in ("executor_budget_per_phase", "executor_budget_per_session", "executor_budget_per_agent"):
         if policy[key] < 1000:
             errors.append(f"MODEL_POLICY.json {key} must be at least 1000")
+    if policy["codex_budget_per_phase"] <= 0:
+        errors.append("MODEL_POLICY.json codex_budget_per_phase must be positive")
     if not 0 <= policy["executor_budget_reserve_per_active"] <= policy["executor_budget_per_session"]:
         errors.append("MODEL_POLICY.json executor_budget_reserve_per_active must be between 0 and the session budget")
     weights = policy["budget_weights"]
@@ -140,27 +144,34 @@ def validate_agents(directory):
     return errors
 
 
-def _covers(matcher, name):
-    try:
-        return re.fullmatch(matcher, name) is not None
-    except re.error:
-        return False
+def guard_configuration(settings):
+    """Return coverage and whether a model_guard reference is incompatible."""
+    hooks = settings.get("hooks") if isinstance(settings, dict) else None
+    if not isinstance(hooks, dict):
+        return False, False
+    covered = set()
+    for event, entries in hooks.items():
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            group = entry.get("hooks") if isinstance(entry, dict) else None
+            if not isinstance(group, list):
+                continue
+            for hook in group:
+                command = hook.get("command") if isinstance(hook, dict) else None
+                if not isinstance(command, str) or "model_guard.py" not in command.lower():
+                    continue
+                matcher = entry.get("matcher")
+                if (event != "PreToolUse" or set(entry) != {"matcher", "hooks"}
+                        or hook != GUARD_ENTRY["hooks"][0]
+                        or matcher not in ("Agent|Task", "Task|Agent", "Agent", "Task")):
+                    return False, True
+                covered.update(matcher.split("|"))
+    return covered == {"Agent", "Task"}, False
 
 
 def has_model_guard(settings):
-    hooks = settings.get("hooks") if isinstance(settings, dict) else None
-    entries = hooks.get("PreToolUse") if isinstance(hooks, dict) else None
-    if not isinstance(entries, list):
-        return False
-    for entry in entries:
-        if not isinstance(entry, dict) or not isinstance(entry.get("matcher"), str):
-            continue
-        if not (_covers(entry["matcher"], "Agent") and _covers(entry["matcher"], "Task")):
-            continue
-        for hook in entry.get("hooks") or []:
-            if isinstance(hook, dict) and HOOK_REL in str(hook.get("command", "")):
-                return True
-    return False
+    return guard_configuration(settings)[0]
 
 
 def validate_settings(settings, root=None):
@@ -178,6 +189,8 @@ def validate_settings(settings, root=None):
             errors.append(f"settings.json env must not set {key}")
     if env.get(SUBAGENT_ENV) not in EXECUTORS:
         errors.append(f"settings.json env.{SUBAGENT_ENV} is required and must be sonnet or haiku")
+    if settings.get("disableAllHooks", False) is not False:
+        errors.append("settings.json must enable hooks")
     if not has_model_guard(settings):
         errors.append("settings.json lacks the PreToolUse model_guard hook (matcher Agent|Task)")
     if root is not None and not (Path(root) / HOOK_REL).is_file():

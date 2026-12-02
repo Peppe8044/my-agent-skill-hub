@@ -11,3 +11,5 @@ Execute only bounded work assigned by Opus. Apply game-design, create-card, crea
 - commands_run:
 
 Follow AGENTS.md; report actual evidence.
+
+Default Claude Code preloads: `token-budget`, `documentation-ledger`, `game-design`. Load `create-card`, `create-biome` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.

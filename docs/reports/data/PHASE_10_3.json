@@ -1,0 +1,106 @@
+{
+  "phase": "10.3",
+  "title": "Control de presupuesto",
+  "brief_latest": true,
+  "objective": "Aplicar el presupuesto a la admisión de ejecutores con datos observados, reservas persistentes y checkpoint.",
+  "executive_summary": [
+    "Admisión serializada. Un ejecutor por defecto en toda la fase, con límites de fase, sesión y perfil por sesión.",
+    "Conciliación desde los transcripts. Avisos al 50 % y 75 % y checkpoint numérico persistente al 90 %.",
+    "Codex CLI ofrece consumo de turno al completarse. Objetivo de 5.000 tokens sin caché más salida de esta sesión: no medido."
+  ],
+  "initial_state": [
+    "PR 11, feat/token-optimization, base 93a9c01. El guard comprobaba reservas sin persistirlas antes del inicio y aplicaba el máximo de dos como valor efectivo."
+  ],
+  "final_state": [
+    "Efectivo en hooks: bloqueo serializado de nuevas delegaciones, reservas, límites de ejecutores, identidad y edición directa del orquestador identificado.",
+    "Preventivo: instrucciones de rol para planificar y delegar la implementación, checkpoint de progreso y protección de patrones de shell. El checkpoint guarda umbral, límite y uso.",
+    "Informativo: consumo principal y ejecutores por modelo, avisos y consumo Codex al cierre del turno.",
+    "No soportado por el flujo revisado: techo duro durante un turno, cancelación por presupuesto y clasificación semántica de comandos del orquestador."
+  ],
+  "components": [
+    "MODEL_POLICY, guard de modelos, tracker de uso, guards de archivos y comandos y registro de hashes. Contador común y lanzador existentes."
+  ],
+  "files": {
+    "modified": [
+      ".claude/hooks/*.py (cuatro hooks), MODEL_POLICY.json, scripts/model_policy.py y scripts/hub.py",
+      "registry/HOOK_REGISTRY.json, pruebas de hooks y documentación de fase"
+    ]
+  },
+  "evidence": [
+    "codex.cmd --version: codex-cli 0.172.0. codex.cmd exec --help muestra --json.",
+    "El [esquema oficial de codex exec](https://github.com/openai/codex/blob/main/codex-rs/exec/src/exec_events.rs) emite usage en turn.completed. Entrada sin caché más salida se calcula como input_tokens - cached_input_tokens + output_tokens, con los tokens de razonamiento incluidos en la salida. El evento carece de desglose por agente.",
+    "Consumo principal de esta sesión: no medido. Ejecutores: ninguno. No se inició Claude ni otro turno de Codex para obtener telemetría."
+  ],
+  "risks": [
+    "Los ejecutores en marcha pueden consumir más que su reserva antes del siguiente evento. Sin transcript de agente ni confirmación de terminación, el guard conserva la reserva.",
+    "Metadatos históricos sin perfil siguen imputándose a fase y sesión. Los datos de uso ausentes no permiten reconstruir retrospectivamente el perfil.",
+    "Los guards operan dentro del runtime gestionado. El control de edición depende de la identidad del hook y no cubre scripts arbitrarios."
+  ],
+  "decisions": [
+    {
+      "decision": "Reusar el ledger y el contador estándar",
+      "why": "Conserva presupuestos históricos, pesos y compatibilidad de instalación sin dependencias nuevas."
+    },
+    {
+      "decision": "Aplicar el límite por perfil y sesión",
+      "why": "El nombre del perfil permite atribuir uso observado y reservas antes del siguiente lanzamiento."
+    },
+    {
+      "decision": "Conservar pendientes sin confirmación",
+      "why": "Evita liberar cupos de ejecuciones cuyo estado se desconoce. Un operador puede liberar un intento concreto que confirmó como no iniciado."
+    }
+  ],
+  "pending": [
+    "Verificación de hooks en una sesión real de Claude fuera de este alcance.",
+    "Consumo de la sesión actual en tiempo real no medido."
+  ],
+  "github": {
+    "commits": [
+      "Base 93a9c01"
+    ],
+    "prs": [
+      "PR 11"
+    ]
+  },
+  "next_phase": "Entrega de la fase 10.3 para revisión.",
+  "commands": [
+    {
+      "cmd": "python scripts/hub.py validate",
+      "result": "Pasó. Hashes externos omitidos por submódulos sin inicializar."
+    },
+    {
+      "cmd": "python scripts/hub.py check-docs --base origin/main",
+      "result": "Pasó contra el historial del PR. Se revisaron también WORK_LOG y CHANGELOG en el diff local."
+    },
+    {
+      "cmd": "python scripts/hub.py report check",
+      "result": "Pasó tras render y latest."
+    },
+    {
+      "cmd": "git -c core.safecrlf=false diff --check 93a9c01",
+      "result": "Pasó."
+    }
+  ],
+  "tests": [
+    {
+      "name": "python -m unittest tests.test_model_guard tests.test_token_usage tests.test_own_hooks tests.test_bootstrap",
+      "status": "passed",
+      "evidence": "52 pruebas focalizadas. Lanzamiento simulado, sin sesiones de Claude."
+    },
+    {
+      "name": "python -m unittest discover -s tests",
+      "status": "passed",
+      "evidence": "165 pruebas en la ejecución final, incluidos proyectos instalados."
+    }
+  ],
+  "problems": [
+    {
+      "problem": "La regeneración local del registro omitió las entradas de submódulos ausentes.",
+      "solution": "Se preservó el inventario base y se actualizaron los cuatro hashes propios. validate verificó el resultado."
+    },
+    {
+      "problem": "Las primeras pruebas usaban el contrato previo y simulaban nuevas delegaciones con reservas aún abiertas.",
+      "solution": "Se actualizaron los fixtures para representar el fin de cada ejecución y se añadió una prueba de carrera entre sesiones."
+    }
+  ]
+}

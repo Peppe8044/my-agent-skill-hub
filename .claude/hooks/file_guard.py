@@ -67,8 +67,12 @@ def check(data, proj):
         return "deny", "content contains a credential pattern (value not shown)"
     if rel is None or rel == ".." or rel.startswith("../"):
         return "ask", "edit targets a path outside the project directory"
+    if rel.startswith(".agent-hub/budget/"):
+        return "deny", "budget ledger is managed by the budget hooks"
     if rel == ".claude/settings.json":
         return "ask", "edit changes project .claude/settings.json"
+    if data.get("agent_type") == "orchestrator" and not data.get("agent_id") and not rel.endswith(".md"):
+        return "deny", "orchestrator delegates implementation; direct edits are limited to Markdown"
     return "allow", ""
 
 

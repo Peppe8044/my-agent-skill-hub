@@ -11,7 +11,7 @@ import sys
 HOOK = "command_guard"
 TOOLS = {"Bash", "PowerShell"}
 TAMPER_TARGET = re.compile(
-    r"model_guard|MODEL_POLICY\.json|\.claude[\\/]settings\.json|\.claude[\\/]hooks[\\/]", re.I)
+    r"\.agent-hub[\\/]budget(?:[\\/]|\b)|model_guard|MODEL_POLICY\.json|\.claude[\\/]settings\.json|\.claude[\\/]hooks[\\/]", re.I)
 TAMPER_ACTION = re.compile(
     r"\b(rm|del|erase|rd|rmdir|remove-item|mv|move|sed\s+-i|set-content|out-file)\b|>", re.I)
 
@@ -52,6 +52,8 @@ def classify(cmd):
     for pattern, reason in DENY:
         if re.search(pattern, cmd, re.I):
             return "deny", reason
+    if re.search(r"(?:\bbudget|--budget)\s+(?:authorize-recovery|start-phase|release-pending)\b", cmd, re.I):
+        return "deny", "budget phase and recovery commands require a user terminal"
     if TAMPER_TARGET.search(cmd) and TAMPER_ACTION.search(cmd):
         return "deny", "tampering with guard, model policy or hook files"
     for pattern, reason in ASK:

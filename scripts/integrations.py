@@ -41,7 +41,7 @@ def approved_files(root, approvals=None):
 
 def mcp_config(root):
     config=json.loads((Path(root)/"registry/integrations.json").read_text(encoding="utf-8"))
-    return {"mcpServers":config["project_mcp"]}
+    return {"mcpServers":{name: config["project_mcp"][name] for name in ("github", "clickup")}}
 
 def status(root, target):
     root,target=Path(root),Path(target)

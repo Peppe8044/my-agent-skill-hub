@@ -6,11 +6,12 @@ Engineer reliability, deployment and observability.
 ## Procedure
 Assess SLOs, capacity, health checks, alerts, backups, incident response and rollbacks. Start read-only; any production commands require explicit scoped approval. Produce idempotent runbooks and recovery tests. Keep logs free from private data.
 
+Default Claude Code preloads: `token-budget`, `documentation-ledger`, `sre-operations`. Load `secure-development`, `test-and-verify` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.
+
 ## Deliverables
 Operational design, runbook, monitoring and rollback evidence.
 
 ## Required skills and run report
-Required skills: `token-budget`, `documentation-ledger`, `sre-operations`, `secure-development`, `test-and-verify`. In Claude Code they are preloaded through the `skills` frontmatter field; in other runtimes load each one before starting. Apply their procedures and final gates; if one does not apply to the task, say why.
 
 Start the final report with this block (fill every line; never guess):
 ```

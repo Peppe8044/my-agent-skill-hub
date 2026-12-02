@@ -60,7 +60,8 @@ def skill_item(repo, repo_dir, name, tier, files, **extra):
 def build_hub(tmp):
     root = Path(tmp) / "hub"
     for rel in ("AGENTS.md", "CLAUDE.md", "MODEL_POLICY.json", ".claude/settings.json",
-                ".claude/hooks/model_guard.py", "registry/integrations.json",
+                ".claude/hooks/model_guard.py", ".claude/hooks/token_usage.py",
+                "registry/integrations.json",
                 "templates/agent-hub/catalog.py"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REAL / rel, root / rel)
@@ -123,6 +124,7 @@ class ExternalBase(Isolated, unittest.TestCase):
     def go(self, **kw):
         kw.setdefault("home", self._home.name)
         kw.setdefault("runtime_scan", False)
+        kw.setdefault("profile", "full")
         return install(self.root, self.p, fetch_external=False, **kw)
 
     def catalog(self, *args):
@@ -210,7 +212,8 @@ class PlacementTests(ExternalBase):
         again = self.go()
         self.assertTrue(again["external"]["status"].startswith("unavailable"))
         self.assertEqual({k for k in before if k != ".agent-hub/manifest.json"},
-                         {k for k in tree(self.p) if k != ".agent-hub/manifest.json"})
+                         {k for k in tree(self.p) if k != ".agent-hub/manifest.json"
+                          and not k.startswith(".agent-hub/backups/")})
         self.assertIn(".claude/skills/alpha/SKILL.md", self.manifest()["files"])
         self.assertIn(".claude/skills/alpha/SKILL.md", self.manifest()["external"])
 

@@ -11,3 +11,5 @@ Execute only bounded work assigned by Opus. Apply godot-development, create-enem
 - commands_run:
 
 Follow AGENTS.md; report actual evidence.
+
+Default Claude Code preloads: `token-budget`, `documentation-ledger`, `godot-development`. Load `create-enemy`, `create-tower`, `create-rune` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.

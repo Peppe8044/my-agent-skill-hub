@@ -1,0 +1,96 @@
+{
+  "phase": "11.1",
+  "title": "Orquestacion multimodelo",
+  "brief_latest": true,
+  "objective": "Definir el traspaso Opus a Codex y verificar si la frontera existente permite admision obligatoria.",
+  "executive_summary": [
+    "Contrato local y simulador verificados sin inferencia.",
+    "Activacion bloqueada: el shell general abre rutas de ejecucion fuera del ledger."
+  ],
+  "initial_state": [
+    "Base f733200, PR 11. Referencia del lanzador y guia en PR 7."
+  ],
+  "final_state": [
+    "Contrato local sin CLI. Integracion activa, autenticacion y sandbox pendientes."
+  ],
+  "files": {
+    "added": [
+      "scripts/delegation_contract.py",
+      "tests/test_delegation_contract.py",
+      "docs/CODEX.md",
+      "docs/SECURITY_REVIEW.md",
+      "docs/decisions/0008-controlled-codex-delegation.md",
+      "docs/reports/data/PHASE_11_1.json",
+      "docs/reports/PHASE_11_1_REPORT.md"
+    ],
+    "modified": [
+      "docs/PROJECT_BRIEF.md",
+      "docs/TASK_PLAN.md",
+      "docs/CHANGELOG.md",
+      "docs/QUALITY_REPORT.md",
+      "docs/WORK_LOG.md",
+      "docs/reports/LATEST_REPORT.md"
+    ]
+  },
+  "commands": [
+    {
+      "cmd": "python -m unittest discover -s tests -p test_delegation_contract.py -v",
+      "result": "0, 5 pruebas."
+    },
+    {
+      "cmd": "python scripts/hub.py validate",
+      "result": "0. Verificacion externa y ECC omitidas por submodulos ausentes."
+    },
+    {
+      "cmd": "python scripts/hub.py check-docs --base origin/main",
+      "result": "0. Cobertura de commits hasta HEAD."
+    },
+    {
+      "cmd": "python -m unittest discover -s tests -v",
+      "result": "0, 173 pruebas."
+    },
+    {
+      "cmd": "python scripts/hub.py report check",
+      "result": "0."
+    },
+    {
+      "cmd": "git diff --check",
+      "result": "0."
+    }
+  ],
+  "tests": [
+    {
+      "name": "Contrato simulado",
+      "status": "passed",
+      "evidence": "Valida UUID, alcance y salida JSONL. Cubre timeout, error, duplicado, presupuesto insuficiente, reentrada y resultado incompleto."
+    },
+    {
+      "name": "Ejecucion real",
+      "status": "pending",
+      "evidence": "Excluida de la fase. Sin procesos de Claude o Codex."
+    }
+  ],
+  "risks": [
+    "El hook de shell no media de forma obligatoria los procesos que inician scripts o interpretes.",
+    "El alcance se valida en referencias sinteticas. El aislamiento efectivo y la reserva compartida estan pendientes."
+  ],
+  "decisions": [
+    {
+      "decision": "Detener la integracion activa",
+      "why": "El ADR 0008 identifica el cambio necesario en la frontera de ejecucion."
+    },
+    {
+      "decision": "Separar unidades",
+      "why": "Se conservan los campos de tokens Codex sin conversion a tokens Claude ni a cuota."
+    }
+  ],
+  "pending": [
+    "Responsable: mantenedor. Elegir una frontera de ejecucion antes de activar la delegacion.",
+    "Opus y Codex ejecutores: cero invocaciones. Consumo principal sin cache mas salida: no medido."
+  ],
+  "pull_requests": [
+    "PR 11 base",
+    "PR 7 referencia"
+  ],
+  "next_phase": "Entregar evidencia local de 11.1. Fase 11.2 sin iniciar."
+}

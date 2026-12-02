@@ -1,5 +1,25 @@
 # Changelog del hub
 
+## Fase 12.2 — Aislamiento de verify
+
+- `hooks verify` comprueba los registros y hashes instalados y ejecuta sus casos sintéticos en un proyecto temporal. Las reservas y el consumo del proyecto objetivo se conservan en verificaciones consecutivas.
+
+## Phase 10.6 - Permanent inheritance verification
+
+- Verified install, new, bootstrap and update in synthetic projects.
+- Confirmed inheritance of agents, skills, token policies and MCP profiles.
+- Verified idempotence and preservation of local customizations and budgets.
+- All 168 automated tests passed.
+- No installer defects detected; documentation-only changes.
+- Live client verification and token efficiency A/B pilot remain pending.
+
+
+## Unreleased — fase 10.1
+
+- `hub.py hooks verify` ejecuta el punto de entrada del guard aunque el hook incluya módulos de soporte.
+- Los hooks Claude usan un contador común de snapshots y conservan el estado al actualizarlo concurrentemente.
+- Los perfiles Claude precargan como máximo tres skills. Las demás siguen disponibles bajo demanda.
+
 ## Unreleased — corrección del lanzador (2026-11-28)
 - `launch` valida el hub central con `hub.validate` en lugar de exigir `.agent-hub/manifest.json`; los proyectos instalados mantienen la validación del manifiesto. Si `start-phase` falla, no se inicia Claude.
 
@@ -83,3 +103,77 @@ No se ha habilitado un runtime autónomo que ejecute agentes sin intervención.
 - HUB-007: project MCP defaults, approved external skill installation and diagnostics.
 
 - HUB-008: one-command bootstrap, local diagnostics and verified launcher.
+
+## Fase 10.2 ? Reducci?n de contexto
+
+- Claude carga el acuerdo com?n desde CLAUDE.md. El perfil orquestador mantiene dos skills precargadas y concentra sus instrucciones en la planificaci?n, revisi?n y entrega.
+- Los reportes pueden generar un LATEST_REPORT.md breve a partir del resumen ejecutivo.
+
+## Unreleased — fase 10.3
+
+- El guard de Claude aplica un cupo compartido de un ejecutor por defecto y registra la reserva antes de admitirlo. Conserva los límites históricos de fase y sesión y añade un límite configurable por perfil de agente dentro de la sesión.
+- El ledger concilia el consumo observado y registra avisos al 50 % y 75 % y un checkpoint al 90 %. `budget status` muestra uso, reservas y marcas. `budget release-pending SESSION PROFILE` permite al operador retirar una reserva sin ejecución confirmada.
+- El guard de archivos restringe al orquestador identificado por Claude a ediciones Markdown mediante las herramientas directas y protege el ledger.
+
+## Unreleased. Fase 10.4
+
+- Seis perfiles MCP por sesión, con minimal como predeterminado y herencia en install, new, bootstrap y update.
+- Launch admite Codex CLI y controla Apps y plugins aparte de los servidores MCP. Claude Code usa una lista explícita y su ajuste de conectores.
+
+## Fase 11.1
+
+- Contrato experimental y simulador local para el traspaso Opus–Codex.
+- Activacion del arranque controlado bloqueada por la frontera de shell.
+
+## Fase 11.2
+
+- Admitir delegaciones Codex cooperativas con el cupo compartido de Claude,
+  UUID persistente, presupuesto propio, telemetria y recuperacion explicita.
+- Heredar los archivos del lanzador, contrato y perfil minimal. Mantener el
+  arranque real cerrado hasta revision de seguridad aprobada.
+
+## Fase 11.3.1
+
+- Contencion del arbol de procesos con Job Object en Windows y pipes acotados.
+- Comprobacion de version, configuracion explicita y preflight acotado para
+  la ruta de delegacion Codex. Compuerta de ejecucion real cerrada.
+- Validacion del ledger compartido y resumen del ejecutor marcado como
+  contenido no confiable.
+- El generador de reportes admite identificadores de tres niveles.
+
+
+## Unreleased - fase 12.1
+
+- `new --kind godot` hereda Pixel Art y el demo headless con MCP minimal por defecto.
+  El instalador tambien reconoce proyectos con `project.godot` en la raiz.
+- Los proyectos instalados reciben la plantilla local de Codex. El lanzador
+  independiente aplica workspace-write, approval never y red de herramientas
+  desactivada. `doctor --codex-only` comprueba prerrequisitos locales.
+
+
+## Fase 12.3
+
+- Documentados benchmarks reales de eficiencia con Codex y Claude.
+- Registradas diferencias de cache, contexto, consumo y limitaciones.
+- Sin cambios funcionales.
+
+## Fase 12.4
+
+- Las altas con install, new y bootstrap usan core/minimal. Los proyectos Godot conservan las herramientas locales de pixel art.
+- new y bootstrap aceptan --profile full. install y bootstrap requieren --fetch para descargar submodulos en full. --no-fetch sigue disponible.
+- update conserva el paquete y perfil MCP instalados. Un paquete ausente o desconocido requiere revision. Un perfil MCP ausente se resuelve como minimal.
+- launch aplica el perfil MCP guardado o un override de sesion. Codex valida el endpoint de un servidor habilitado antes de reutilizarlo. El sondeo de Agent Memory requiere bootstrap --probe-memory.
+
+## Fase 12.5.1
+
+- El lanzador exige coincidencia con una revisión Git limpia. Update explícito migra manifiestos y conserva personalizaciones y perfiles.
+- Validación estricta del hook obligatorio y del inventario MCP efectivo de Codex.
+- Preflight de rutas y respaldos. Recuperación ante errores de escritura y bloqueo ante operaciones incompletas.
+- Alcance candidato core/minimal con supervisión humana y registro de la revisión independiente parcial.
+
+## Fase 12.6 - Stable Restricted
+
+- Validacion real de instalacion core/minimal.
+- Revision Git fijada y hooks obligatorios comprobados.
+- Aprobacion del alcance estable restringido registrada.
+- Delegacion automatica e integraciones experimentales excluidas.

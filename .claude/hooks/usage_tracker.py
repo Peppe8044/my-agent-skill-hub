@@ -8,8 +8,11 @@ import os
 import re
 import sys
 
+from model_guard import reconcile
+from token_usage import FIELDS, REASONING, read_models, state_lock, write_atomic
+
 HOOK = "usage_tracker"
-FIELDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+SCHEMA = 2
 
 
 def project_dir():
@@ -27,6 +30,8 @@ def as_int(value):
 def add_counts(dst, counts):
     for key in FIELDS + ("messages",):
         dst[key] = dst.get(key, 0) + as_int(counts.get(key))
+    if REASONING in counts:
+        dst[REASONING] = dst.get(REASONING, 0) + as_int(counts[REASONING])
 
 
 def add_models(dst, models):
@@ -34,29 +39,6 @@ def add_models(dst, models):
         if isinstance(counts, dict):
             add_counts(dst.setdefault(model, empty()), counts)
     return dst
-
-
-def read_models(path):
-    """Per-model counts from assistant lines; one entry per message.id (last line wins)."""
-    seen = {}
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for index, line in enumerate(fh):
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(rec, dict) or rec.get("type") != "assistant":
-                continue
-            msg = rec.get("message") or {}
-            usage, model, mid = msg.get("usage"), msg.get("model"), msg.get("id")
-            if not isinstance(usage, dict) or not isinstance(model, str):
-                continue
-            seen[mid if isinstance(mid, str) else ("line", index)] = (model, usage)
-    models = {}
-    for model, usage in seen.values():
-        counts = models.setdefault(model, empty())
-        add_counts(counts, {f: as_int(usage.get(f)) for f in FIELDS} | {"messages": 1})
-    return models
 
 
 def sub_files(transcript):
@@ -80,13 +62,6 @@ def signature(paths):
             "files": len(paths)}
 
 
-def write_atomic(path, doc):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=2, sort_keys=True)
-    os.replace(path + ".tmp", path)
-
-
 def track(payload, proj):
     sid, transcript = payload.get("session_id"), payload.get("transcript_path")
     if not isinstance(sid, str) or not sid or not isinstance(transcript, str) or not transcript:
@@ -94,11 +69,17 @@ def track(payload, proj):
     if not os.path.isfile(transcript):
         raise FileNotFoundError("transcript not found, nothing recorded")
     out = os.path.join(proj, ".agent-hub", "usage", re.sub(r"[^A-Za-z0-9_.-]", "_", sid) + ".json")
+    with state_lock(out):
+        return track_locked(transcript, out, sid)
+
+
+def track_locked(transcript, out, sid):
     subs = sub_files(transcript)
     sig = signature([transcript] + subs)
     try:
         with open(out, encoding="utf-8") as fh:
-            if json.load(fh).get("signature") == sig:
+            previous = json.load(fh)
+            if previous.get("schema") == SCHEMA and previous.get("signature") == sig:
                 return "unchanged"
     except (OSError, ValueError, AttributeError):
         pass
@@ -107,7 +88,7 @@ def track(payload, proj):
     totals = add_models({}, main)
     for entry in subagents:
         add_models(totals, entry["models"])
-    doc = {"session_id": sid, "signature": sig, "main": main,
+    doc = {"schema": SCHEMA, "session_id": sid, "signature": sig, "main": main,
            "subagents": subagents, "totals_by_model": totals}
     write_atomic(out, doc)
     return "written"
@@ -115,9 +96,17 @@ def track(payload, proj):
 
 def hook_main():
     try:
-        track(json.load(sys.stdin), project_dir())  # non-object payloads raise and are skipped
-    except Exception as exc:  # the Stop hook must never block the session
-        print(f"{HOOK}: skipped ({type(exc).__name__}: {str(exc)[:120]})", file=sys.stderr)
+        payload = json.load(sys.stdin)
+    except ValueError:
+        print(f"{HOOK}: invalid hook payload", file=sys.stderr)
+        return 0
+    for operation in (track, reconcile):
+        try:
+            result = operation(payload, project_dir())
+            if operation is reconcile and result:
+                print(json.dumps({"systemMessage": " ".join(result)}))
+        except Exception as exc:  # Stop hooks never block the session.
+            print(f"{HOOK}: {operation.__name__} skipped ({type(exc).__name__})", file=sys.stderr)
     return 0
 
 

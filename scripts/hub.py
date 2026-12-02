@@ -12,6 +12,7 @@ import sys
 try:
     from .project_install import install, rollback
     from .integrations import status as integration_status, load_external_registry, plan_external
+    from .mcp_profiles import PROFILES
     from .bootstrap import bootstrap, launch, update as update_project
     from . import model_policy as mp
     from . import doctor as doctor_mod
@@ -19,6 +20,7 @@ try:
 except ImportError:
     from project_install import install, rollback
     from integrations import status as integration_status, load_external_registry, plan_external
+    from mcp_profiles import PROFILES
     from bootstrap import bootstrap, launch, update as update_project
     import model_policy as mp
     import doctor as doctor_mod
@@ -31,6 +33,7 @@ RUNTIMES = [ROOT / ".claude" / "skills", ROOT / ".agents" / "skills"]
 REQUIRED = (
     "AGENTS.md", "CLAUDE.md", "README.md", "MODEL_POLICY.json", ".claude/settings.json",
     ".claude/hooks/model_guard.py",
+    ".claude/hooks/token_usage.py",
     "docs/GOVERNANCE.md", "docs/WORK_LOG.md", "docs/CHANGELOG.md",
     "docs/EXCEPTIONS.md", "docs/ARCHITECTURE.md",
     "templates/project/PROJECT_BRIEF.md",
@@ -44,7 +47,7 @@ REQUIRED = (
 MANDATORY_SKILLS = {"documentation-ledger", "token-budget"}
 PROJECT_KINDS = (
     "web", "api", "data-science", "data-pipeline", "automation", "sre",
-    "ai", "mobile", "cli", "existing"
+    "ai", "mobile", "cli", "godot", "existing"
 )
 
 
@@ -301,7 +304,7 @@ def sync(root: Path = ROOT) -> int:
     return count
 
 
-def new_project(name: str, kind: str, directory: Path | None = None) -> Path:
+def new_project(name: str, kind: str, directory: Path | None = None, *, profile="core", mcp_profile=None) -> Path:
     slug_name = slug(name)
     if kind not in PROJECT_KINDS:
         raise ValueError(f"Unknown kind {kind}; choose from {PROJECT_KINDS}")
@@ -318,7 +321,7 @@ def new_project(name: str, kind: str, directory: Path | None = None) -> Path:
     (destination / "project.json").write_text(
         json.dumps(conf, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    install(ROOT, destination, fetch_external=False)
+    install(ROOT, destination, profile, mcp_profile=mcp_profile)
     return destination
 
 
@@ -378,7 +381,7 @@ def check_docs(base: str) -> list[str]:
 
 
 def budget_cli(rest: list[str]) -> int:
-    """`hub.py budget status|start-phase ID|authorize-recovery N [--target P]` via the target's model_guard."""
+    """Forward budget inspection and operator recovery to the target's model_guard."""
     rest, target = list(rest), ROOT
     if "--target" in rest:
         i = rest.index("--target")
@@ -396,15 +399,19 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     diag = sub.add_parser("doctor")
     diag.add_argument("--json", action="store_true")
+    diag.add_argument("--codex-only", action="store_true", help="Inspect standalone Codex prerequisites offline")
     sub.add_parser("validate")
     sub.add_parser("sync")
     boot = sub.add_parser("bootstrap")
     boot.add_argument("--target", required=True, type=Path)
-    boot.add_argument("--no-fetch", action="store_true")
-    boot.add_argument("--no-runtime-mcp-scan", action="store_true")
+    boot.add_argument("--probe-memory", action="store_true")
+    scans = boot.add_mutually_exclusive_group()
+    scans.add_argument("--no-runtime-mcp-scan", action="store_true")
+    scans.add_argument("--runtime-mcp-scan", action="store_true")
     start = sub.add_parser("launch")
     start.add_argument("--target", required=True, type=Path)
     start.add_argument("--phase")
+    start.add_argument("--client", choices=("claude", "codex"), default="claude")
     upd = sub.add_parser("update")
     upd.add_argument("--target", required=True, type=Path)
     upd.add_argument("--fetch", action="store_true")
@@ -413,13 +420,23 @@ def main(argv: list[str] | None = None) -> int:
     integration.add_argument("--target", required=True, type=Path)
     setup = sub.add_parser("install")
     setup.add_argument("--target", required=True, type=Path)
-    setup.add_argument("--profile", choices=("full", "core"), default="full")
-    setup.add_argument("--no-fetch", action="store_true")
-    setup.add_argument("--no-runtime-mcp-scan", action="store_true")
+    for command in (boot, setup):
+        fetch = command.add_mutually_exclusive_group()
+        fetch.add_argument("--fetch", action="store_true", help="Fetch submodules for a full installation")
+        fetch.add_argument("--no-fetch", dest="fetch", action="store_false", help="Use only the current checkout (default)")
+        command.set_defaults(fetch=False)
+    scans = setup.add_mutually_exclusive_group()
+    scans.add_argument("--no-runtime-mcp-scan", action="store_true")
+    scans.add_argument("--runtime-mcp-scan", action="store_true")
     make = sub.add_parser("new")
     make.add_argument("--name", required=True)
     make.add_argument("--kind", required=True, choices=PROJECT_KINDS)
     make.add_argument("--directory", type=Path)
+    for command in (boot, setup, make):
+        command.add_argument("--profile", choices=("full", "core"),
+                             help="Installation package (core for new installations)")
+    for command in (boot, start, upd, setup, make):
+        command.add_argument("--mcp-profile", choices=PROFILES)
     rank = sub.add_parser("recommend")
     rank.add_argument("--input", required=True, type=Path)
     rank.add_argument("--out", type=Path)
@@ -439,7 +456,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.cmd == "doctor":
-            checks = doctor_mod.doctor(ROOT, lambda notes: validate(ROOT, notes))
+            checks = doctor_mod.doctor(ROOT, lambda notes: validate(ROOT, notes), codex_only=args.codex_only)
             if args.json:
                 print(json.dumps(checks, indent=2))
             else:
@@ -463,21 +480,23 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Updated {sync()} skill runtime copies")
             return 0
         if args.cmd == "bootstrap":
-            report = bootstrap(ROOT, args.target, not args.no_fetch, runtime_scan=not args.no_runtime_mcp_scan)
+            report = bootstrap(ROOT, args.target, args.fetch, profile=args.profile,
+                               probe_agent_memory=args.probe_memory, runtime_scan=args.runtime_mcp_scan,
+                               mcp_profile=args.mcp_profile)
             print(json.dumps(report, indent=2))
             return 1 if report["static_errors"] else 0
         if args.cmd == "update":
-            report = update_project(ROOT, args.target, args.fetch, runtime_scan=args.runtime_mcp_scan)
+            report = update_project(ROOT, args.target, args.fetch, runtime_scan=args.runtime_mcp_scan, mcp_profile=args.mcp_profile)
             print(json.dumps(report, indent=2))
             return 1 if report["static_errors"] else 0
         if args.cmd == "launch":
-            return launch(args.target, phase=args.phase)
+            return launch(args.target, phase=args.phase, client=args.client, mcp_profile=args.mcp_profile)
         if args.cmd == "integrations":
             print(json.dumps(integration_status(ROOT, args.target), indent=2))
             return 0
         if args.cmd == "install":
-            print(json.dumps(install(ROOT, args.target, args.profile, not args.no_fetch,
-                                        runtime_scan=not args.no_runtime_mcp_scan), indent=2))
+            print(json.dumps(install(ROOT, args.target, args.profile, args.fetch,
+                                        runtime_scan=args.runtime_mcp_scan, mcp_profile=args.mcp_profile), indent=2))
             return 0
         if args.cmd == "hooks":
             return hm.main(args.rest, ROOT) or 0
@@ -508,7 +527,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, indent=2))
             return 1 if result["conflicts"] else 0
         if args.cmd == "new":
-            print(new_project(args.name, args.kind, args.directory))
+            print(new_project(args.name, args.kind, args.directory,
+                              profile=args.profile or "core", mcp_profile=args.mcp_profile))
             return 0
         if args.cmd == "recommend":
             result = recommend(load_json(args.input))

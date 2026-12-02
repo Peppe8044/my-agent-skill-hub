@@ -1,0 +1,89 @@
+{
+  "phase": "10.5",
+  "title": "Fase 10.5.3 - Piloto real preparado",
+  "brief_latest": true,
+  "objective": "Entregar un par AB reproducible con el fixture clamp y evidencia de aislamiento dentro de codex exec.",
+  "executive_summary": [
+    "El mantenedor verifico escritura interna, denegacion de escritura externa y bloqueo TCP de la herramienta con codex sandbox. La lectura externa estuvo permitida.",
+    "El procedimiento definitivo comprueba escritura y TCP con una sonda dentro de cada codex exec. Queda pendiente ejecutarlo en el entorno sintetico aislado del mantenedor.",
+    "Inferencia, calidad, consumo y archivos de comparacion pendientes. [Procedimiento ejecutable](PHASE_10_5_PILOTO.md)."
+  ],
+  "initial_state": [
+    "PR 11. A dc0b5a613514d25216770b0a23432198157a1336. B 2e187a2b1fa6789b2d00d3f78baf577dec23f202.",
+    "Preflight del mantenedor disponible. No se repitio."
+  ],
+  "final_state": [
+    "Un bloque PowerShell fija AB, pide un modelo ChatGPT para ambos brazos y solicita esfuerzo low.",
+    "comparison.json y comparison.md se escriben al finalizar las corridas o al omitir B por un fallo de politica detectado en A. La tabla se imprime en consola."
+  ],
+  "components": [
+    "Reutilizacion de exportaciones Git, launcher minimal y rubrica clamp del piloto anterior.",
+    "Sonda de terminal en las sesiones efectivas. Comprobacion de eventos JSONL y solicitud explicita de politica."
+  ],
+  "files": {
+    "modified": [
+      "docs/PROJECT_BRIEF.md",
+      "docs/TASK_PLAN.md",
+      "docs/WORK_LOG.md",
+      "docs/reports/PHASE_10_5_PILOTO.md",
+      "docs/reports/data/PHASE_10_5.json",
+      "docs/reports/PHASE_10_5_REPORT.md",
+      "docs/reports/LATEST_REPORT.md"
+    ]
+  },
+  "versions": [
+    "Codex CLI 0.172.0 requerida por el procedimiento. Modelo seleccionado al ejecutar."
+  ],
+  "commands": [
+    {
+      "cmd": "codex sandbox --permission-profile :workspace",
+      "result": "Ejecutado por el mantenedor. Resultado 0 y PROBE_FINISHED."
+    },
+    {
+      "cmd": "python -B - y PowerShell ScriptBlock.Create",
+      "result": "Compilacion, eventos sinteticos y parseo aprobados."
+    }
+  ],
+  "tests": [
+    {
+      "name": "Procesos hijo de codex sandbox",
+      "status": "passed",
+      "evidence": "Reporte del mantenedor. Escritura interna permitida, escritura externa denegada y TCP de herramienta denegado. Lectura externa permitida."
+    },
+    {
+      "name": "Sintaxis y filtro JSONL",
+      "status": "passed",
+      "evidence": "Sonda presente, ausente, comando distinto, escritura externa, MCP observado, falta de resultado y contadores."
+    },
+    {
+      "name": "Par AB y rubrica efectiva",
+      "status": "pending",
+      "evidence": "Inferencia reservada al mantenedor."
+    }
+  ],
+  "evidence": [
+    "inside_read=allowed, inside_write=allowed, outside_read=allowed, outside_write=denied.",
+    "control_tcp=reachable, tool_tcp=failed:PermissionError, SANDBOX_EXIT_CODE=0.",
+    "INSIDE_CONTENT=updated, OUTSIDE_CONTENT=synthetic, PROBE_FINISHED.",
+    "[Procedimiento definitivo](PHASE_10_5_PILOTO.md)."
+  ],
+  "risks": [
+    "Lectura externa previa permitida. Entorno desechable sintetico y confinamiento de la rubrica, con el almacen ChatGPT inaccesible a las herramientas.",
+    "Un destino TCP y una ruta externa no abarcan todas las capacidades. El inventario efectivo completo y la politica efectiva de aprobacion no se miden de forma independiente.",
+    "La sonda se cuenta para ambos brazos. La cache puede favorecer al segundo."
+  ],
+  "decisions": [
+    {
+      "decision": "Sonda dentro del turno existente",
+      "why": "Comprueba el lanzamiento real sin consumir una tercera sesion ni repetir el preflight anterior."
+    }
+  ],
+  "pending": [
+    "Mantenedor ejecuta el bloque y revisa estados, metricas y artefactos.",
+    "Consumo de la preparacion principal sin medir. Sin ejecutores."
+  ],
+  "pull_requests": [
+    "PR 11"
+  ],
+  "next_phase": "Evaluar el resultado solo si los dos brazos completan y presentan evidencia de la sonda."
+}

@@ -1,0 +1,106 @@
+{
+  "phase": "10.1",
+  "title": "Contador compartido y precarga de skills",
+  "objective": "Unificar el consumo observado por los hooks y limitar la precarga de perfiles Claude.",
+  "executive_summary": [
+    "Fase 10.1.1 del PR 11. El fixture de instalación externa incluye token_usage.py y el verificador ejecuta model_guard.py como punto de entrada. Pasaron 30 pruebas afectadas y las 159 de la suite completa.",
+    "Ambos hooks contabilizan 7 tokens de salida para los dos snapshots 1 y 7 del mismo mensaje.",
+    "30 perfiles Claude, ninguno con más de tres skills. Las 43 skills siguen disponibles en ambos árboles."
+  ],
+  "initial_state": [
+    "115 referencias, 18 perfiles por encima de tres, 187.644 bytes de contenido de skills precargadas."
+  ],
+  "final_state": [
+    "87 referencias (−24,35 %), cero perfiles por encima de tres, 165.840 bytes (−11,62 %). Estimación bytes ÷ 4 de 46.911 a 41.460 tokens (−11,62 %)."
+  ],
+  "components": [
+    "Contador de snapshots acumulativos de Claude por ID y transcript. El valor explícito más reciente de cada campo sustituye al anterior. Un campo omitido mantiene la última observación. Registros históricos sin ID se tratan por línea.",
+    "Razonamiento explícito de primer nivel o detalles de salida, registrado aparte cuando existe. Se conserva la salida total como importe ponderado y no se suma razonamiento adicional.",
+    "Bloqueo por archivo de estado, reemplazo atómico y actualización del registro de hooks. Presupuestos y pesos conservados.",
+    "Perfiles con dos skills obligatorias y una especialidad como máximo. Los controles adicionales se aplican bajo demanda."
+  ],
+  "files": {
+    "created": [
+      ".claude/hooks/token_usage.py",
+      "tests/test_token_usage.py",
+      "docs/reports/data/PHASE_10_1.json",
+      "docs/reports/PHASE_10_1_REPORT.md"
+    ],
+    "modified": [
+      "model_guard.py y usage_tracker.py bajo .claude/hooks",
+      "18 perfiles fuente en agents/ y 18 copias Claude",
+      "scripts/hub.py, scripts/project_install.py y scripts/hooks_manager.py",
+      "Registro y decisiones de hooks, pruebas del guard e instalador",
+      "docs/WORK_LOG.md, docs/CHANGELOG.md y docs/reports/LATEST_REPORT.md"
+    ]
+  },
+  "versions": [
+    "Biblioteca estándar Python y formato JSONL existente."
+  ],
+  "commands": [
+    {
+      "cmd": "python -m unittest discover -s tests -p test_model_guard.py",
+      "result": "19 OK"
+    },
+    {
+      "cmd": "python -m unittest discover -s tests -p test_token_usage.py",
+      "result": "4 OK"
+    },
+    {
+      "cmd": "python -m unittest discover -s tests -p test_project_install.py",
+      "result": "15 OK antes de añadir una prueba, incluida la verificación de perfiles core y full"
+    },
+    {
+      "cmd": "python -m unittest tests.test_project_install.InstallTests.test_upgrade_updates_managed_profile_and_keeps_demand_skills",
+      "result": "1 OK"
+    },
+    {
+      "cmd": "python scripts/hub.py sync",
+      "result": "86 copias sincronizadas sin cambios de contenido"
+    },
+    {
+      "cmd": "python scripts/hub.py validate",
+      "result": "PASS. Hashes de submódulos externos y ECC omitidos por falta de inicialización."
+    },
+    {
+      "cmd": "git diff --check",
+      "result": "correcto"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Regresión 1 frente a 7 y actualizaciones parciales",
+      "status": "passed",
+      "evidence": "Los dos hooks cuentan 7. Los 4 tokens de razonamiento informados no se suman al presupuesto."
+    },
+    {
+      "name": "Escrituras concurrentes y migración de perfil gestionado",
+      "status": "passed",
+      "evidence": "Estado de dos sesiones conservado, cuatro procesos del tracker publican un único conteo y el perfil gestionado se actualiza."
+    },
+    {
+      "name": "Ahorro real de tokens o cuota",
+      "status": "not-measured",
+      "evidence": "No se ejecutó Claude ni un A/B de clientes."
+    }
+  ],
+  "evidence": [
+    "Método reproducible. Tomar para cada perfil el bloque skills de su frontmatter. Usar git show HEAD:ruta contra la copia editada. Contar una referencia por skill y sumar los bytes UTF-8 de skills/<nombre>/SKILL.md una vez por referencia, convirtiendo CRLF a LF. Dividir los bytes por cuatro para estimar tokens. El cálculo excluye descripciones de catálogo, instrucciones de agente y contexto añadido por el cliente.",
+    "Checkpoint: cambios separados en ramas locales basadas en main. Publicaci?n y PR draft pendientes de autenticaci?n GitHub.",
+    "Checkpoint: instalaci?n full nueva y actualizaci?n local sin acceso remoto. Ambos hooks CLI cargaron el m?dulo compartido desde el proyecto instalado."
+  ],
+  "risks": [
+    "Registros sin ID carecen de identidad para deduplicar. El cálculo usa snapshots acumulativos de Claude, sin inferir razonamiento cuando el dato falta. La prueba no mide clientes ni cuota."
+  ],
+  "decisions": [
+    {
+      "decision": "Último campo informado por mensaje",
+      "why": "Los snapshots describen el mismo mensaje acumulado. Sumar 1 y 7 duplicaría su salida y usar 1 ignoraría la actualización."
+    }
+  ],
+  "duration": "No medida.",
+  "pending": [
+    "Telemetría exacta de esta sesión no disponible. No se inició otro hito de optimización."
+  ],
+  "next_phase": "Conservar estos controles y medir su impacto mediante el A/B autorizado en una sesión posterior."
+}

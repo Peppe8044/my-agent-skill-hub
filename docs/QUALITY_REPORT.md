@@ -1,5 +1,13 @@
 # QUALITY_REPORT — my-agent-skill-hub
 
+## Fase 12.2 — Verificación de hooks
+
+- 45 pruebas focalizadas y 190 pruebas en la suite completa aprobadas. También pasó la prueba aislada con el fixture final del ledger existente.
+- `validate`, `report check` y `git diff --check` aprobados. `validate` omitió las comprobaciones externas y de ECC por falta de submódulos inicializados.
+- Las regresiones comprueban dos verificaciones consecutivas, preservación byte por byte de un ledger con consumo y reservas, y ausencia de creación del ledger cuando no existe.
+- Se cubren también un archivo de soporte alterado, un registro `SubagentStop` ausente y la aplicación de la política instalada.
+- El laboratorio existente y `indie-game-studio` quedaron fuera de la verificación. `REAL_LAUNCH_APPROVED = False`.
+
 ## Fase 4 — ECC selectivo, hooks, presupuesto de tokens e informes (rama `feat/ecc-hooks-integration`)
 
 - **Pruebas:**
@@ -123,3 +131,151 @@
   - GitHub Actions: pendiente; se comprueba tras el push.
 - **Estado:** APROBADO para revisión. La fusión está BLOQUEADA hasta que el owner la autorice y la CI pase en verde.
 - **Revisor / fecha:** orquestador Opus (claude-opus-5-5), 2026-11-28. Ejecutores: claude-sonnet-5-5 (código y documentación) y claude-haiku-5-5 (entorno).
+
+## Fase 10.2 ? Reducci?n de contexto
+
+- Suite completa: 159 pruebas. Focalizadas: reporte (12), pol?tica (14), instalaci?n (16) y bootstrap (7).
+- Pasaron validate, report check, check-docs contra origin/main y diff check contra 66d15f4.
+- JSON sem?nticamente id?ntico. Perfiles sincronizados. Los subm?dulos sin inicializar excluyeron verificaciones externas. Sin prueba de carga en Claude.
+
+## Fase 10.3 — Control de presupuesto
+
+- Cobertura sintética de la ruta de hooks, carrera entre procesos, reservas sin transcript, conciliación, límites, umbrales, separación de Opus, recuperación y estado legado o corrupto.
+- Seguridad: el ledger contiene metadatos locales y conteos, sin mensajes de transcript. El bloqueo y la escritura atómica protegen la actualización concurrente. Las herramientas gestionadas protegen la ruta del ledger y los comandos de recuperación habituales. El shell general y la escritura externa al runtime quedan fuera de esa protección.
+- Claude se omitió por alcance. La verificación de hashes externos se omitió por submódulos sin inicializar. Codex se inspeccionó mediante CLI local y esquema oficial. Consumo de esta sesión no medido. Sin ejecutores.
+- Resultados y comandos reproducibles en PHASE_10_3_REPORT.md.
+
+Verificación final aprobada con 52 pruebas focalizadas y 165 en la suite completa. Pasaron validate, report check, check-docs contra origin/main y diff check contra 93a9c01.
+
+## Fase 10.4. Perfiles MCP
+
+168 pruebas pasaron. Incluyen configuraciones nativas preservadas, migración al valor predeterminado, selección de perfiles, argumentos Claude y detención ante discrepancias Codex. Se comprobó el inventario real de configuración de Codex CLI con un directorio temporal y endpoints sintéticos o de registro, sin invocar herramientas remotas.
+
+El filtrado opera por sesión. Los inventarios potencialmente sensibles de Codex quedan en memoria y los errores del perfil no imprimen su contenido. Los archivos nativos y las credenciales permanecen en sus ubicaciones. Quedan pendientes las pruebas con ambos modelos, políticas administradas, Apps en el host de escritorio y definiciones de herramientas. Validación estática omite hashes de submódulos ausentes. La reversión del perfil se hace con update --mcp-profile y para una sesión con launch --mcp-profile.
+
+
+## Fase 10.6. Herencia permanente
+
+Suite completa 168/168. Matriz de tres proyectos con los cuatro comandos y controles de integridad, perfiles, personalizaciones e idempotencia. Ciclo instalado de reportes probado antes y despues de update. La suite ejercito hooks con eventos sinteticos. Alcance, comandos y limites en reports/PHASE_10_6_REPORT.md.
+
+## Fase 11.1 — Orquestacion multimodelo
+
+- Suite completa con `python -m unittest discover -s tests -v`: salida 0.
+- Contrato simulado: 5 pruebas. Cubren validacion, timeout, errores de
+  proceso y de turno, duplicados, reentrada, presupuesto insuficiente y
+  resultados incompletos.
+- `validate`, `report check`, `check-docs --base origin/main` y
+  `git diff --check`: salida 0. `validate` omitio hashes externos y ECC por
+  submodulos ausentes. `check-docs` compara commits hasta HEAD.
+- Bloqueado: admision obligatoria del lanzador, reserva compartida y verificacion
+  de autenticacion, perfil y sandbox en un traspaso real. Ver ADR 0008.
+- Cero invocaciones de Claude o Codex. Consumo de la sesion: no medido.
+
+## Fase 11.2. Delegacion cooperativa controlada
+
+- Suite completa con `python -m unittest discover -s tests -v`. Pasaron
+  180 pruebas en 99.778 s con Python 3.13.15 en Windows.
+- Pruebas focalizadas con `python -m unittest tests.test_delegation tests.test_delegation_contract -q`.
+  Pasaron 12. Cubren proceso simultaneo, admision en ambos sentidos,
+  caida con reserva persistente, duplicado, timeout, cancelacion,
+  recuperacion, falta de cupo y de presupuesto y conciliacion de tokens.
+- La matriz de herencia comprobo los archivos instalados, el cierre del
+  lanzador y el valor predeterminado en actualizaciones de politica antigua.
+  La preinspeccion de login y perfil se ejercito con dobles de prueba.
+- Pasaron `validate`, `report check` y `git diff --check`. Validate omitio
+  los hashes externos y ECC por submodulos sin inicializar.
+  `check-docs --base origin/main` tambien paso sobre commits hasta HEAD.
+- Runtime real pendiente. Las pruebas ejecutaron Python sintetico. El uso
+  principal sin cache mas salida quedo sin medir.
+
+## Fase 11.3.1
+
+- Delegacion, contrato, perfiles y hooks: 46 pruebas aprobadas en 85.080 s.
+  En Windows se ejercito un descendiente sintetico tanto en timeout como
+  en cancelacion, ademas de un proceso que excede el limite de stdout.
+- Generador de reportes: 12 pruebas aprobadas. Incluye render, seleccion
+  de latest y deteccion de deriva para identificadores de tres niveles.
+- Revision estatica del tag rust-v0.172.0 de Codex. El preflight se probo
+  con sustitutos. No se ejecuto el binario Codex ni se inspecciono su
+  almacen de autenticacion. Consultar SECURITY_REVIEW.md para los bloqueos.
+- Prueba sintetica adicional. Windows entrego 64 KiB UTF-8 intactos por
+  stdin y rechazo una solicitud de 64 KiB mas un byte.
+- Suite completa con python -m unittest discover -s tests -q. Salida 0,
+  184 pruebas en 322.057 s sobre la version final.
+- validate, report check, check-docs --base origin/main y git diff --check
+  pasaron. check-docs reviso commits hasta HEAD y se verifico por separado
+  que los dos archivos del ledger documental estan en los cambios locales.
+  Validate omitio hashes externos y ECC por submodulos sin inicializar.
+
+
+## Fase 12.1
+
+- Alta limpia con `hub.py new --name dungeon-architect --kind godot`.
+  Se encontro el comando Pixel Art en el proyecto instalado. Manifiesto
+  `minimal` y sin archivo `.mcp.json`.
+- El CLI instalado renderizo cuatro fotogramas con Pillow 11.3.0, empaqueto
+  el atlas y valido el sprite RGBA de 32x32 y el atlas RGBA de 128x32.
+  El pin de Pillow 13.0.0 se conserva y queda sin ejecutar en esta fase.
+- Godot Steam 4.7.2 headless termino con salida 0 en version, importacion
+  y carga. `PIXEL_ART_OK` confirmo las cuatro celdas. El motor informo
+  errores de certificados y de escritura en `user://` bajo el sandbox.
+- `doctor --codex-only` y `validate` pasaron. La validacion omitio hashes
+  externos y ECC por falta de inicializacion de submodulos. Codex real
+  queda pendiente. Se ejercita su llamada de lanzamiento con dobles.
+- `check-docs --base origin/main` paso sobre los commits hasta HEAD.
+  Los cambios locales de CHANGELOG y WORK_LOG se comprueban en el diff.
+- Un segundo proyecto con el perfil explicito `gamedev` heredo Pixel Art
+  y conservo la lista MCP con `technical_docs`.
+- Suite completa final con `python -m unittest discover -s tests -q`.
+  Salida 0, 187 pruebas en 256.496 s en un reintento aislado. La primera
+  corrida de 187 pruebas (393.702 s) fallo por el marcador de un
+  descendiente y un directorio temporal ocupado en dos pruebas existentes
+  de delegacion en Windows. Los fallos no se reprodujeron.
+- `report check` y `git diff --check` pasaron. Las rutas nuevas tambien
+  pasaron la revision de whitespace con `git diff --no-index --check`.
+
+
+## Fase 12.3 - Eficiencia experimental
+
+- Codex: reduccion agregada de tokens totales de 6.36%.
+- Claude: reduccion total de 15.86%.
+- Claude: incremento ponderado de 17.78%.
+- Sobrecarga estimada de instrucciones en Codex: reduccion de 42.32%.
+- Calidad sintetica: 7/7 respuestas correctas.
+- Objetivo de reduccion total del 30%: no alcanzado.
+- Seguridad integral y ahorro de cuota: pendientes de validacion.
+
+## Fase 12.4
+
+- Foco 63/63 (218.222 s). Suite completa 192/192 (281.977 s). Se ejercitaron altas, perfiles explícitos, actualización, manifiestos antiguos, personalizaciones, inventario propio, Godot y delegación bloqueada.
+- Pasaron validate, report check, check-docs contra origin/main, diff check y ast.parse para los siete archivos Python modificados. Se comprobó por separado el ledger del árbol de trabajo porque check-docs revisa commits hasta HEAD.
+- El lanzamiento y la descarga explícita se probaron mediante simulación. validate omitió hashes de submódulos y hooks ECC por falta de inicialización. Sin medición de consumo de la sesión ni prueba de runtime real.
+
+## Fase 12.5.1
+
+- 30 pruebas focalizadas finales en 54.599 s. La corrida complementaria de 41
+  pruebas en 104.675 s incluyó herencia y delegación bloqueada. La primera
+  ronda de 95 detectó dos fallos de respaldo y expectativas. Ambos pasaron
+  tras la corrección. Suite completa de 201 pruebas en 318.348 s, una sola
+  corrida y salida 0.
+- Un fallo tras modificar settings y escribir parte del manifiesto restauró
+  los bytes previos y permitió reintentar. Un fallo persistente dejó la
+  marca y bloqueó launch. Rollback rechazó traversal, respaldo enlazado y
+  manifiesto modificado. También se verificó el rechazo de junctions en Windows
+  y la restauración de settings y hooks_state.
+- Pasaron `validate`, `check-docs --base origin/main`, `git diff --check` y
+  el análisis sintáctico de 12 archivos Python. `validate` omitió hashes
+  externos y hooks ECC por submódulos sin inicializar.
+- `report check` predeterminado devolvió 1 por deriva al incorporar el ledger
+  local. `report check --usage-dir .agent-hub/nonexistent-phase-12-5-1-usage`
+  devolvió 0 para todos los informes. Ambos informes se generaron con el
+  directorio vacío para que cada fase use su evidencia declarada.
+- Sin ejecución real de clientes, conexiones MCP ni prueba de aislamiento.
+  `REAL_LAUNCH_APPROVED = False`. Consumo y costo de Codex no medidos.
+
+## Fase 12.6
+
+CI 46797275633 aprobado. Suite previa: 201 pruebas.
+Laboratorio: integridad correcta, cero conflictos, 142 archivos.
+Model Guard y Usage Tracker verificados dos veces.
+Runtime independiente, aislamiento y componentes externos pendientes.

@@ -1,5 +1,15 @@
 [
   {
+    "id": "godot-pixel-art",
+    "kind": ["godot"],
+    "tags": ["godot", "pixel-art", "sprite", "png", "offline"],
+    "summary": "Godot CLI and a local Python/Pillow pixel art toolchain. See tools/pixel-art/README.md.",
+    "tradeoffs": [
+      "Reproducible RGBA PNGs and headless import checks",
+      "Requires an existing Godot binary and project-local Pillow setup"
+    ]
+  },
+  {
     "id": "web-typescript",
     "kind": [
       "web",

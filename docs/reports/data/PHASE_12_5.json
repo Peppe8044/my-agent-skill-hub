@@ -1,0 +1,102 @@
+{
+  "phase": "12.5",
+  "title": "Revisión independiente parcial de seguridad",
+  "objective": "Evaluar el alcance publicable y las condiciones para core/minimal.",
+  "executive_summary": [
+    "ChatGPT realizó una revisión estática preliminar. Claude Opus coordinó una única revisión independiente con security-reviewer Sonnet.",
+    "Core/minimal y publicación estable condicionados a SEC-03 y SEC-04. Alcance RESTRICTED.",
+    "Launch independiente de Claude y Codex e instalación en indie-game-studio sin verificar. Delegación automática e integraciones externas bloqueadas."
+  ],
+  "initial_state": [
+    "Base de entrega de la fase 12.4. Revisión estática preliminar de ChatGPT."
+  ],
+  "final_state": [
+    "Core/minimal y publicación estable RESTRICTED, condicionadas a SEC-03 y SEC-04.",
+    "Lanzamiento independiente Claude y Codex e instalación en indie-game-studio NOT_VERIFIED.",
+    "Delegación automática e integraciones externas BLOCKED."
+  ],
+  "components": [
+    "Revisión estática parcial de instalación, launch, política, hooks, recuperación e integraciones."
+  ],
+  "files": {
+    "created": [
+      "Plan de Opus fuera del repositorio."
+    ],
+    "modified": []
+  },
+  "versions": [
+    "El runtime informó la familia Sonnet. Identificadores exactos de modelos no medidos."
+  ],
+  "tests": [
+    {
+      "name": "Revisión estática independiente",
+      "status": "passed",
+      "evidence": "Parcial y con los límites indicados abajo."
+    },
+    {
+      "name": "Pruebas de runtime y aislamiento",
+      "status": "pending",
+      "evidence": "No realizadas."
+    },
+    {
+      "name": "Consumo Opus, consumo ponderado Sonnet y costos",
+      "status": "not-measured",
+      "evidence": "Sin datos verificables."
+    }
+  ],
+  "evidence": [
+    "Un agente delegado. Plan fuera del repositorio, árbol Git limpio, sin commits ni push.",
+    "Sonnet no leyó completamente MODEL_POLICY.json, SECURITY_REVIEW.md, GOVERNANCE.md, EXCEPTIONS.md, ADR 0008 ni model_guard.py. hooks_manager.py se consultó solo mediante grep.",
+    "Objetivos originales de 3000 tokens ponderados Opus y 12000 Sonnet. Las cifras brutas y ponderadas usan unidades distintas."
+  ],
+  "risks": [
+    "SEC-01 CONFIRMADO, medio. Aislamiento de credenciales sin demostrar.",
+    "SEC-02 CONFIRMADO, alto. Entorno y configuración global de clientes independientes.",
+    "SEC-03 CONFIRMADO, medio. Validación insuficiente del comando del hook obligatorio.",
+    "SEC-04 CONFIRMADO, alto. Actualización implícita durante launch.",
+    "SEC-05 CONFIRMADO, medio. Presupuesto cooperativo.",
+    "SEC-06 MITIGADO, bajo. Validación MCP preliminar.",
+    "SEC-07 CONFIRMADO, medio. Instalación no transaccional.",
+    "SEC-08 MITIGADO, bajo. Cobertura incompleta de rutas de rollback.",
+    "SEC-09 CONFIRMADO por diseño, bajo. Hooks adicionales opcionales.",
+    "SEC-10 NO_VERIFICABLE, medio. Integraciones externas sin verificación completa."
+  ],
+  "decisions": [
+    {
+      "decision": "Alcance RESTRICTED",
+      "why": "La revisión estática condicionó core/minimal a dos correcciones y dejó el runtime y la delegación sin aprobar."
+    }
+  ],
+  "tokens": [
+    {
+      "agent": "security-reviewer",
+      "model": "Sonnet",
+      "tokens": 61983,
+      "tool_uses": 3,
+      "duration_s": 67.2,
+      "source": "Notificación Claude, tokens brutos. Consumo ponderado Sonnet y consumo Opus no medidos."
+    }
+  ],
+  "duration": "Duración total mostrada por Claude de 5m 58s. Sonnet 67.2 s.",
+  "problems": [
+    {
+      "problem": "Cobertura parcial",
+      "solution": "Conservar las omisiones y limitar la conclusión a la evidencia estática."
+    }
+  ],
+  "pending": [
+    "SEC-03 y SEC-04 condicionan core/minimal. Aislamiento, runtimes e integraciones pendientes."
+  ],
+  "authorizations": [
+    "Delegación e integraciones externas bloqueadas. Publicación requiere decisión del mantenedor."
+  ],
+  "github": {
+    "commits": [
+      "Sin commits ni push durante la revisión."
+    ],
+    "prs": [
+      "#12"
+    ]
+  },
+  "next_phase": "Fase 12.5.1. Registrar evidencia y realizar hardening focalizado."
+}

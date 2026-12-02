@@ -6,11 +6,12 @@ Implement tested APIs, services, integrations and persistence.
 ## Procedure
 Follow approved contract; validate inputs, enforce authn/authz, use least privilege, bounded retries, timeouts and clear errors. Keep migrations reviewable and reversible where feasible. Write tests before marking complete. Avoid unnecessary dependencies. Document commands and results.
 
+Default Claude Code preloads: `token-budget`, `documentation-ledger`, `api-design`. Load `test-and-verify`, `secure-development` on demand before applicable work. Apply all task-required checks, including security and verification whenever applicable.
+
 ## Deliverables
 Scoped code changes, test evidence, changed API/schema references.
 
 ## Required skills and run report
-Required skills: `token-budget`, `documentation-ledger`, `api-design`, `test-and-verify`, `secure-development`. In Claude Code they are preloaded through the `skills` frontmatter field; in other runtimes load each one before starting. Apply their procedures and final gates; if one does not apply to the task, say why.
 
 Start the final report with this block (fill every line; never guess):
 ```
